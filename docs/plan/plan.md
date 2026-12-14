@@ -1,0 +1,86 @@
+# ai-harness-documents: plan
+
+A web app where a person uploads documents and fills a form, and an agent checks that the
+documents and the data agree with a set of rules. When the agent can't decide on its own, it
+sends the application to an admin.
+
+The first process is a **car sale (seller side)**: a Romanian ID document and a Romanian car sale
+contract, both PDFs. The app is not tied to it: every process is a **case type**, so other
+documents and other rules can be added later without changing the code.
+
+Status: planning. Each phase is detailed and agreed before any code is written.
+
+## 1. Decisions so far
+
+Every decision has an ADR in [`docs/adr`](../adr/README.md) with the options considered, why it
+was chosen and the trade-offs accepted. New decisions get an ADR in the same pull request.
+
+| Topic | Decision | ADR |
+|---|---|---|
+| Decisions | Recorded as ADRs, with why and trade-offs. | [0001](../adr/0001-record-decisions-as-adrs.md) |
+| Repo | Public portfolio repo. Tooling and conventions taken from `ai-harness-lab` (lint, CI, ADRs, contract-first API, Conventional Commits, one PR per block). No code from it. | – |
+| Stack | React + Vite web app; Java / Spring Boot API with the agent harness; Python model gateway. | [0002](../adr/0002-stack-and-service-split.md) |
+| Model | The gateway switches between Ollama (local) and the Claude API through config. | [0003](../adr/0003-switchable-model-provider.md) |
+| Case types | Processes defined as versioned files; three kinds of rules. | [0004](../adr/0004-case-types-as-versioned-files.md), [0005](../adr/0005-rule-kinds.md) |
+| Files | Private, encrypted S3 bucket on LocalStack. | [0006](../adr/0006-documents-in-s3-on-localstack.md) |
+| Queue | SQS on LocalStack, with a dead-letter queue. | [0007](../adr/0007-sqs-queue-with-dead-letter-queue.md) |
+| Login | Keycloak, one realm for applicants and a separate realm for admins. | [0008](../adr/0008-keycloak-two-realms.md) |
+| Applicants | Have accounts and see their applications and the status of each. | [0009](../adr/0009-applicant-accounts.md) |
+| Email | Brevo, also in local development (real emails to real inboxes; key only in `.env`). | [0010](../adr/0010-email-via-brevo.md) |
+| Language | App and emails in English; documents in Romanian. | [0011](../adr/0011-english-ui.md) |
+| Data | Synthetic documents only for now, but built so it could hold real personal data later. | [0012](../adr/0012-personal-data-posture.md) |
+
+## 2. Case types
+
+A case type describes one process. It says:
+
+- which **documents** an application needs (e.g. `id-card`, `sale-contract`);
+- which **form fields** the applicant fills in;
+- which **fields to read** from each document;
+- the **rules** to check, of three kinds:
+  - **fixed checks:** run in code on the extracted fields (e.g. CNP checksum, ID not expired,
+    form name equals the name on the ID);
+  - **model checks:** plain-language checks the model judges and backs with evidence from the
+    document (e.g. "the contract is signed by both parties");
+  - **escalation rules:** when to send the application to an admin instead of deciding alone.
+
+Decided:
+
+- Case types are **files in the repo** (YAML or JSON), validated against a schema, changed by a
+  pull request. An admin editor may come later, on the same format.
+- Case types are **versioned**. Each application stores the version it was submitted under and
+  is always checked against that version, so every past decision can be reproduced.
+
+## 3. Phases
+
+1. **Set up the repo:** tooling, CI, ADR template, docker-compose with Postgres, LocalStack (S3,
+   SQS) and Keycloak. Detailed in [phase-1-setup.md](phase-1-setup.md).
+2. **Login:** the two Keycloak realms, login in the web app, the API checking tokens from both.
+3. **Case-type format:** the schema, how a case type is loaded and versioned, and a first,
+   minimal car-sale case type (documents and form fields only; its rules come in phase 5).
+4. **Submitting an application:** the form built from the case type, uploads to S3, the
+   application saved in Postgres, a message on SQS, the "we're processing it" email via Brevo.
+5. **Rules for the car sale:** a working session to decide the form fields and the checks for
+   the ID card and the contract, written into the car-sale case type.
+6. **Reading the documents:** text and fields pulled out of the PDFs through the gateway (OCR or
+   a vision model), driven by the fields the case type asks for.
+7. **The agent and its harness:** a worker reads from SQS, runs the case type's fixed and model
+   checks, and decides: pass, reject or send to an admin. Every step goes to the audit log;
+   requests that keep failing go to the dead-letter queue.
+8. **Admin page:** applications waiting for review, the documents through short-lived links,
+   approve or reject, an email to the applicant.
+9. **Applicant page:** their applications and the status of each.
+10. **Personal data and security:** encryption, how long data is kept, hiding CNPs in logs, a
+    threat model.
+11. **Evals:** synthetic documents per case type to measure how often the agent is right.
+
+## 4. Open questions
+
+- **Who applies, and to do what?** The applicant is the seller. In Romania the seller usually
+  declares the sale to the local tax office, and the buyer registers the car (transcriere).
+  Which process is this? Settled in phase 5.
+- **Form fields and checks** for the car sale: phase 5.
+- **Format of case-type files** (YAML or JSON) and of the rules inside them: phase 3.
+- **Saving to Postgres and sending to SQS consistently** (e.g. an outbox table): phase 4.
+- **Which email address gets notifications** (account or form): phase 4.
+- **LocalStack Hobby plan** covers S3, SQS and the encryption we need: checked in phase 1.

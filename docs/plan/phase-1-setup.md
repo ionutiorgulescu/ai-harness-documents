@@ -1,0 +1,126 @@
+# Phase 1: set up the repo
+
+Goal: a **walking skeleton**. Every part of the system exists, starts, is checked by CI and does
+nothing useful yet. From phase 2 on, every phase only adds features.
+
+## Done when
+
+- `pnpm infra:up` starts Postgres, LocalStack and Keycloak, and all three report healthy.
+- The Java API, the Python gateway and the web app each start locally, and `GET /health` on
+  each service answers.
+- `pnpm check` runs every stack's checks (format, lint, types, tests) and passes.
+- The GitHub repo exists, and the phase 1 pull request is green in CI.
+
+## Agreed for this phase
+
+| Topic | Decision |
+|---|---|
+| Scope | Walking skeleton: tooling, CI, Compose, and an empty running service per stack. |
+| Notes | One engineering note per phase, private, in the gitignored `.local/notes/` (what was built, concepts, trade-offs, where to look, the NestJS equivalent of each Java/Python concept). |
+| GitHub | The public repo is created at the end of this phase. |
+| Ports | Different host ports from `ai-harness-lab`, so both can run at the same time. All bound to `127.0.0.1`. |
+
+## Steps
+
+Each step ends with something you can run or see. We stop after each one.
+
+### 1.1 First commit: the plan and the ADRs
+
+Commit `docs/` and `.gitignore` on `main`. Phase 1 then continues on a branch
+(`chore/phase-1-setup`), so it can become the first pull request once the repo is on GitHub.
+
+### 1.2 Check the versions and the LocalStack plan
+
+Before writing config, look up the current stable versions of what we pin: Node, pnpm, Java,
+Spring Boot, Gradle, Python, uv, FastAPI, React, Vite, Postgres, Keycloak, LocalStack. Check that
+LocalStack's free Hobby plan covers **S3, SQS and KMS** (encryption) and what it needs (auth
+token). Findings go into ADR 0006 (and a new ADR if the plan doesn't cover something).
+
+*You see:* a short table of versions and the LocalStack answer.
+
+### 1.3 Root tooling
+
+pnpm workspace, `.nvmrc`, strict TypeScript base config, ESLint, Prettier, EditorConfig,
+commitlint (Conventional Commits, with scopes such as `api`, `ai`, `web`, `case-types`,
+`infra`, `ci`, `docs`, `deps`), git hooks (format and lint before commit, message check on
+commit), `.env.example`, license, a first README.
+
+*You see:* `pnpm install`, `pnpm lint` and `pnpm format:check` pass; a commit with a bad message
+is refused.
+
+### 1.4 Local infrastructure (Docker Compose)
+
+`infra/docker-compose.yml` with:
+
+- **Postgres:** one instance for the app.
+- **LocalStack:** S3, SQS and KMS only; auth token from `.env`.
+- **Keycloak:** running, no realms yet (realms are phase 2).
+
+Health checks on all three, data in named volumes, scripts `infra:up`, `infra:down`,
+`infra:reset`, `infra:logs`.
+
+*You see:* all three healthy in `pnpm infra:ps`; the Keycloak admin console opens; an `aws`
+command against LocalStack lists (empty) buckets and queues.
+
+### 1.5 Java API skeleton (`services/api`)
+
+Gradle (Kotlin DSL) with a Java 25 toolchain, Spring Boot, a health endpoint, connection to
+Postgres with Flyway (an empty first migration), formatting and static checks as in
+`ai-harness-lab` (Spotless, Error Prone, NullAway, warnings as errors), one test, a Dockerfile.
+
+*You see:* the service starts, `/health` answers and includes the database; `./gradlew check`
+passes; the image builds and passes its health check.
+
+### 1.6 Python gateway skeleton (`services/ai`)
+
+uv project, FastAPI, a health endpoint, settings validated at start-up, ruff, mypy (strict),
+pytest, a Dockerfile.
+
+*You see:* the service starts, `/health` answers; `uv run pytest` passes; the image builds.
+
+### 1.7 Web app skeleton (`apps/web`)
+
+React + Vite + TypeScript (strict), Vitest with Testing Library, one page that calls the API's
+health through the Vite proxy and shows the result.
+
+*You see:* `pnpm web:dev` opens a page saying the API is up (or down).
+
+### 1.8 Contracts (`contracts/`)
+
+OpenAPI files for the Java API and the Python gateway, holding only the health endpoints for
+now, linted in CI. The web app's typed client is generated from the API contract (as in
+`ai-harness-lab`, ADR 0010/0016 there).
+
+*You see:* `pnpm contracts:lint` passes; the web app uses the generated type.
+
+### 1.9 CI (GitHub Actions) and Dependabot
+
+One workflow, one job per stack, each run only when its files change (everything runs on
+`main`); actions pinned to commit SHAs; formatting, commit messages, secret scan (gitleaks),
+Compose validation, image build and smoke test per service; one final required job (`ci-ok`).
+Dependabot for npm, Gradle, uv, Docker and Actions.
+
+*You see:* the workflow file, ready to run on the first push.
+
+### 1.10 Docs
+
+README front page (what the app does, how to run it, links to the plan and ADRs), any ADRs
+decided during this phase, and the private note `.local/notes/phase-1.md`.
+
+### 1.11 Publish to GitHub (only with your yes)
+
+Create the public repo `ai-harness-documents`, push `main`, open the phase 1 pull request, watch
+CI go green, then turn on branch protection on `main` requiring `ci-ok`. Before each of these I
+ask you first, because they are public.
+
+## To decide during this phase
+
+These come up as we reach the step; I'll ask, and each answer gets an ADR if it shapes the
+system.
+
+- **Keycloak's database** (1.4): its own schema in the app's Postgres, a separate Postgres, or
+  Keycloak's built-in dev storage.
+- **License** (1.3): MIT like `ai-harness-lab`, or another.
+- **Java module layout** (1.5): one module now, or a framework-free `core` module plus a Spring
+  `app` module as in `ai-harness-lab`.
+- **Anything the version check (1.2) turns up**, e.g. a LocalStack service not in the free plan.

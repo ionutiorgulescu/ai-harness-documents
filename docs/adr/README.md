@@ -1,0 +1,20 @@
+# Architecture Decision Records
+
+One short record per significant decision: the context, the options considered, the decision,
+**why**, the **trade-offs accepted**, and when to revisit it ([0001](0001-record-decisions-as-adrs.md)).
+New ADRs copy [`template.md`](template.md); superseded ADRs are kept and marked.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-record-decisions-as-adrs.md) | Record every significant decision as an ADR | Accepted |
+| [0002](0002-stack-and-service-split.md) | Stack: React web app, Java API and harness, Python model gateway | Accepted |
+| [0003](0003-switchable-model-provider.md) | The model gateway switches between Ollama and the Claude API | Accepted |
+| [0004](0004-case-types-as-versioned-files.md) | Processes are case types, defined as versioned files | Accepted |
+| [0005](0005-rule-kinds.md) | Three kinds of rules: fixed, model, escalation | Accepted |
+| [0006](0006-documents-in-s3-on-localstack.md) | Documents in a private, encrypted S3 bucket on LocalStack | Accepted |
+| [0007](0007-sqs-queue-with-dead-letter-queue.md) | Applications reach the agent through SQS, with a dead-letter queue | Accepted |
+| [0008](0008-keycloak-two-realms.md) | Keycloak with separate realms for applicants and admins | Accepted |
+| [0009](0009-applicant-accounts.md) | Applicants have accounts | Accepted |
+| [0010](0010-email-via-brevo.md) | Emails through Brevo, also in local development | Accepted |
+| [0011](0011-english-ui.md) | App and emails in English; documents in Romanian | Accepted |
+| [0012](0012-personal-data-posture.md) | Synthetic data only, built to hold real personal data later | Accepted |
