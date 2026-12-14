@@ -30,23 +30,23 @@ Option 1. Rules:
 
 Pinned at the start:
 
-| Part | Version | Note |
-|---|---|---|
-| Node | 26 (LTS) | |
-| pnpm | 12.29 | |
-| TypeScript | 6.0.3 | 7.x not yet supported by `typescript-eslint` (needs < 6.1) |
-| React / Vite / Vitest | 19.3 / 8.4 / 5.1 | |
-| Java | 25 (LTS, Temurin) | |
-| Gradle | 9.9 | |
-| Spring Boot | 4.2.0 | |
-| Flyway | 13.14 | |
-| AWS SDK for Java | 2.60 | |
-| Python | 3.14 | 3.15 is newer; 3.14 has longer tool support today |
-| uv | 0.13 | |
-| FastAPI / Pydantic | 0.168 / 2.14 | |
-| Postgres | 18.7 | 19.0 just released |
-| Keycloak | 26.8.2 | |
-| LocalStack | 2026.11 | see [0006](0006-documents-in-s3-on-localstack.md) |
+| Part                  | Version           | Note                                                       |
+| --------------------- | ----------------- | ---------------------------------------------------------- |
+| Node                  | 26 (LTS)          |                                                            |
+| pnpm                  | 12.29             |                                                            |
+| TypeScript            | 6.0.3             | 7.x not yet supported by `typescript-eslint` (needs < 6.1) |
+| React / Vite / Vitest | 19.3 / 8.4 / 5.1  |                                                            |
+| Java                  | 25 (LTS, Temurin) |                                                            |
+| Gradle                | 9.9               |                                                            |
+| Spring Boot           | 4.2.0             |                                                            |
+| Flyway                | 13.14             |                                                            |
+| AWS SDK for Java      | 2.60              |                                                            |
+| Python                | 3.14              | 3.15 is newer; 3.14 has longer tool support today          |
+| uv                    | 0.13              |                                                            |
+| FastAPI / Pydantic    | 0.168 / 2.14      |                                                            |
+| Postgres              | 18.7              | 19.0 just released                                         |
+| Keycloak              | 26.8.2            |                                                            |
+| LocalStack            | 2026.11           | see [0006](0006-documents-in-s3-on-localstack.md)          |
 
 ## Why
 

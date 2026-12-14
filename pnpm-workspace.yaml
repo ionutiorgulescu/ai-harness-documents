@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+
+# Dependency install scripts are blocked by default (supply-chain hardening).
+# Each exception is explicit and reviewed.
+allowBuilds:
+  # Its postinstall would rewrite git hooks; hooks are installed by the `prepare` script instead.
+  simple-git-hooks: false
+
+minimumReleaseAgeExclude:
+  - prettier@3.10.3

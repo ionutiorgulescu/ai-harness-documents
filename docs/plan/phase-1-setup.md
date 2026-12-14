@@ -13,12 +13,12 @@ nothing useful yet. From phase 2 on, every phase only adds features.
 
 ## Agreed for this phase
 
-| Topic | Decision |
-|---|---|
-| Scope | Walking skeleton: tooling, CI, Compose, and an empty running service per stack. |
-| Notes | One engineering note per phase, private, in the gitignored `.local/notes/` (what was built, concepts, trade-offs, where to look, the NestJS equivalent of each Java/Python concept). |
-| GitHub | The public repo is created at the end of this phase. |
-| Ports | Different host ports from `ai-harness-lab`, so both can run at the same time. All bound to `127.0.0.1`. |
+| Topic  | Decision                                                                                                                                                                             |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Scope  | Walking skeleton: tooling, CI, Compose, and an empty running service per stack.                                                                                                      |
+| Notes  | One engineering note per phase, private, in the gitignored `.local/notes/` (what was built, concepts, trade-offs, where to look, the NestJS equivalent of each Java/Python concept). |
+| GitHub | The public repo is created at the end of this phase.                                                                                                                                 |
+| Ports  | Different host ports from `ai-harness-lab`, so both can run at the same time. All bound to `127.0.0.1`.                                                                              |
 
 ## Steps
 
@@ -36,7 +36,7 @@ Spring Boot, Gradle, Python, uv, FastAPI, React, Vite, Postgres, Keycloak, Local
 LocalStack's free Hobby plan covers **S3, SQS and KMS** (encryption) and what it needs (auth
 token). Findings go into ADR 0006 (and a new ADR if the plan doesn't cover something).
 
-*You see:* a short table of versions and the LocalStack answer.
+_You see:_ a short table of versions and the LocalStack answer.
 
 **Done (2026-12-14).** Versions pinned in [ADR 0013](../adr/0013-version-policy.md). LocalStack
 Hobby covers S3, SQS and KMS but has no persistence; accepted, see
@@ -55,7 +55,7 @@ commitlint (Conventional Commits, with scopes such as `api`, `ai`, `web`, `case-
 `infra`, `ci`, `docs`, `deps`), git hooks (format and lint before commit, message check on
 commit), `.env.example`, license, a first README.
 
-*You see:* `pnpm install`, `pnpm lint` and `pnpm format:check` pass; a commit with a bad message
+_You see:_ `pnpm install`, `pnpm lint` and `pnpm format:check` pass; a commit with a bad message
 is refused.
 
 ### 1.4 Local infrastructure (Docker Compose)
@@ -69,7 +69,7 @@ is refused.
 Health checks on all three, data in named volumes, scripts `infra:up`, `infra:down`,
 `infra:reset`, `infra:logs`.
 
-*You see:* all three healthy in `pnpm infra:ps`; the Keycloak admin console opens; an `aws`
+_You see:_ all three healthy in `pnpm infra:ps`; the Keycloak admin console opens; an `aws`
 command against LocalStack lists (empty) buckets and queues.
 
 ### 1.5 Java API skeleton (`services/api`)
@@ -78,7 +78,7 @@ Gradle (Kotlin DSL) with a Java 25 toolchain, Spring Boot, a health endpoint, co
 Postgres with Flyway (an empty first migration), formatting and static checks as in
 `ai-harness-lab` (Spotless, Error Prone, NullAway, warnings as errors), one test, a Dockerfile.
 
-*You see:* the service starts, `/health` answers and includes the database; `./gradlew check`
+_You see:_ the service starts, `/health` answers and includes the database; `./gradlew check`
 passes; the image builds and passes its health check.
 
 ### 1.6 Python gateway skeleton (`services/ai`)
@@ -86,14 +86,14 @@ passes; the image builds and passes its health check.
 uv project, FastAPI, a health endpoint, settings validated at start-up, ruff, mypy (strict),
 pytest, a Dockerfile.
 
-*You see:* the service starts, `/health` answers; `uv run pytest` passes; the image builds.
+_You see:_ the service starts, `/health` answers; `uv run pytest` passes; the image builds.
 
 ### 1.7 Web app skeleton (`apps/web`)
 
 React + Vite + TypeScript (strict), Vitest with Testing Library, one page that calls the API's
 health through the Vite proxy and shows the result.
 
-*You see:* `pnpm web:dev` opens a page saying the API is up (or down).
+_You see:_ `pnpm web:dev` opens a page saying the API is up (or down).
 
 ### 1.8 Contracts (`contracts/`)
 
@@ -101,7 +101,7 @@ OpenAPI files for the Java API and the Python gateway, holding only the health e
 now, linted in CI. The web app's typed client is generated from the API contract (as in
 `ai-harness-lab`, ADR 0010/0016 there).
 
-*You see:* `pnpm contracts:lint` passes; the web app uses the generated type.
+_You see:_ `pnpm contracts:lint` passes; the web app uses the generated type.
 
 ### 1.9 CI (GitHub Actions) and Dependabot
 
@@ -110,7 +110,7 @@ One workflow, one job per stack, each run only when its files change (everything
 Compose validation, image build and smoke test per service; one final required job (`ci-ok`).
 Dependabot for npm, Gradle, uv, Docker and Actions.
 
-*You see:* the workflow file, ready to run on the first push.
+_You see:_ the workflow file, ready to run on the first push.
 
 ### 1.10 Docs
 

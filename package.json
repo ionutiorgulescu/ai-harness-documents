@@ -1,0 +1,38 @@
+{
+  "name": "ai-harness-documents",
+  "version": "0.0.0",
+  "private": true,
+  "description": "An agent that checks uploaded documents and form data against versioned rules, and asks an admin when it can't decide.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "pnpm ts:check",
+    "ts:check": "pnpm lint && pnpm format:check",
+    "prepare": "simple-git-hooks"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.12",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.3",
+    "simple-git-hooks": "2.14.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "./node_modules/.bin/prettier --check . && ./node_modules/.bin/eslint .",
+    "commit-msg": "./node_modules/.bin/commitlint --edit \"$1\""
+  }
+}

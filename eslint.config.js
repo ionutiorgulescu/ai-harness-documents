@@ -1,0 +1,52 @@
+// @ts-check
+import js from '@eslint/js';
+import prettier from 'eslint-config-prettier';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+
+export default tseslint.config(
+  {
+    // ESLint (unlike Prettier) doesn't read .gitignore, so generated and vendored trees are listed here.
+    ignores: [
+      '**/dist/**',
+      '**/coverage/**',
+      '.local/**',
+      '**/.venv/**',
+      '**/build/**', // Gradle output
+      '**/.gradle/**',
+    ],
+  },
+
+  js.configs.recommended,
+  ...tseslint.configs.strictTypeChecked,
+  ...tseslint.configs.stylisticTypeChecked,
+
+  {
+    languageOptions: {
+      globals: globals.node,
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      '@typescript-eslint/consistent-type-imports': 'error',
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+      eqeqeq: ['error', 'always'],
+      'no-console': 'error',
+    },
+  },
+
+  // Plain JS config files are not part of any tsconfig, so skip type-aware rules.
+  {
+    files: ['**/*.js', '**/*.mjs', '**/*.cjs'],
+    ...tseslint.configs.disableTypeChecked,
+  },
+
+  // Must stay last: turns off stylistic rules that Prettier owns.
+  prettier,
+);
