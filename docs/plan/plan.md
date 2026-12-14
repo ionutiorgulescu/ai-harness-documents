@@ -8,8 +8,8 @@ The first process is a **car sale (seller side)**: a Romanian ID document and a 
 contract, both PDFs. The app is not tied to it: every process is a **case type**, so other
 documents and other rules can be added later without changing the code.
 
-Status: phase 1 (the walking skeleton) built; it is published in its last step. Each phase is
-detailed and agreed before any code is written.
+Status: phase 1 (the walking skeleton) done and published; phase 2 (login) planned. Each
+phase is detailed and agreed before any code is written.
 
 ## 1. Decisions so far
 
@@ -62,7 +62,8 @@ Decided:
 
 1. **Set up the repo:** tooling, CI, ADR template, docker-compose with Postgres, LocalStack (S3,
    SQS) and Keycloak. Detailed in [phase-1-setup.md](phase-1-setup.md).
-2. **Login:** the two Keycloak realms, login in the web app, the API checking tokens from both.
+2. **Login:** the two Keycloak realms, sign-in through the API (backend-for-frontend), the
+   web app's guarded pages. Detailed in [phase-2-login.md](phase-2-login.md).
 3. **Case-type format:** the schema, how a case type is loaded and versioned, and a first,
    minimal car-sale case type (documents and form fields only; its rules come in phase 5).
 4. **Submitting an application:** the form built from the case type, uploads to S3, the

@@ -1,0 +1,151 @@
+# Phase 2: login
+
+Goal: **applicants and admins can sign in**, each in their own Keycloak realm, and the API knows
+who is calling and from which realm. Nothing is submitted yet; the pages behind the login are
+placeholders until phase 4 (applicants) and phase 8 (admins).
+
+## Done when
+
+- A new applicant registers, receives a real verification email (Brevo), confirms it and signs
+  in; the web app shows their name and a sign-out button.
+- An admin signs in with a password and an authenticator-app code and reaches the admin page.
+- An applicant's session is refused on admin endpoints, and an admin's on applicant endpoints,
+  each tested.
+- No token ever reaches the browser: the browser only holds an HttpOnly session cookie.
+- A fresh clone gets both realms, their clients and a synthetic test user per realm from
+  `pnpm infra:up`.
+- CI covers the login paths, and the phase pull request is green.
+
+## Agreed for this phase
+
+| Topic        | Decision                                                                                                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Login flow   | **Backend-for-frontend.** The Java API does the OpenID Connect login (authorization code + PKCE) and keeps the tokens server-side; the browser gets only an HttpOnly session cookie. |
+| Verify email | **Brevo SMTP**, as for every other email ([ADR 0010](../adr/0010-email-via-brevo.md)): real emails to real inboxes. The SMTP key lives only in `.env`.                               |
+| Admin MFA    | **Authenticator app (TOTP)**, set up at the admin's first sign-in.                                                                                                                   |
+| Login look   | **Keycloak's default theme** for now; theming comes with the UI work later.                                                                                                          |
+
+Already decided while planning ([ADR 0008](../adr/0008-keycloak-two-realms.md),
+[ADR 0009](../adr/0009-applicant-accounts.md)): two realms, `applicants` and `admins`;
+applicants register themselves and verify their email; admins don't self-register, use MFA and
+have shorter sessions; realm settings are in the repo and imported at start-up.
+
+## How it fits together
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant W as Web app (Vite, same origin)
+    participant A as Java API (BFF)
+    participant K as Keycloak (applicants or admins realm)
+    B->>W: click "Sign in"
+    W->>A: /api/oauth2/authorization/applicants
+    A->>B: redirect to Keycloak (code + PKCE)
+    B->>K: sign in (and register, verify email)
+    K->>B: redirect back with a one-time code
+    B->>A: /api/login/oauth2/code/applicants?code=…
+    A->>K: exchange code for tokens (server to server)
+    A->>B: HttpOnly session cookie, redirect to the app
+    B->>A: /api/me (cookie)
+    A->>B: { name, realm }
+```
+
+NestJS terms: the API plays the part of `passport-openidconnect` plus `express-session`. The
+React app never sees a JWT; it asks the API "who am I?" and sends the session cookie.
+
+## Steps
+
+Each step ends with something you can run or see. We stop after each one.
+
+### 2.1 Decisions on record
+
+ADRs for the choices above: **0019 backend-for-frontend login** (with the single-page-app
+option and why it lost), and the realm details as they're settled (MFA, email, theme in the same
+ADR or 0008 updated, whichever reads better; I'll show you).
+
+_You see:_ the ADRs, before any code.
+
+### 2.2 Realms as code (`infra/keycloak/`)
+
+One file per realm, imported when Keycloak starts:
+
+- **`applicants`:** self-registration, email as the username, email verification required, a
+  password policy, brute-force protection.
+- **`admins`:** no registration, TOTP required at first sign-in, shorter session lifetimes,
+  brute-force protection.
+- In each: one confidential client for the API (redirect URIs through the web app's origin),
+  and one **synthetic** test user. Client secrets and test passwords come from `.env`, never the
+  files.
+
+Keycloak only imports a realm that doesn't exist yet, so changing these files means
+`pnpm infra:reset`. That's acceptable locally; the step records it.
+
+_You see:_ both realms in the Keycloak console after `pnpm infra:up`; the applicants realm's
+login page has a "Register" link, the admins realm's doesn't.
+
+### 2.3 Brevo for Keycloak's emails (needs you)
+
+You create the Brevo account (if not yet), verify a sender address and create an SMTP key; you
+put the key in `.env` yourself, so it never passes through the chat. The applicants realm sends
+through Brevo's SMTP relay.
+
+_You see:_ register a test applicant with an inbox you own; the verification email arrives;
+the link confirms the account.
+
+### 2.4 The API signs people in (Spring Security as the BFF)
+
+- The contract first: `GET /me` (who is signed in, and in which realm), sign-out, and a `401`
+  problem response.
+- Two OpenID Connect client registrations, `applicants` and `admins`; sign-in starts at
+  `/oauth2/authorization/{realm}`.
+- The session cookie: HttpOnly, SameSite=Lax, a short idle timeout, longer for applicants than
+  admins. CSRF protection for every request that changes something (the cookie-to-header
+  pattern the web app reads).
+- **Which realm, not only which role:** `/admin/**` requires a session from the `admins`
+  realm, applicant endpoints one from `applicants`. A placeholder endpoint on each side proves
+  it.
+- Sign-out ends both the API session and the Keycloak session.
+- Tests against a real Keycloak (Testcontainers) with the same realm files: sign in to each
+  realm, the cross-realm refusals both ways, CSRF required, sign-out.
+
+_You see:_ in a browser, `/api/oauth2/authorization/applicants` takes you to Keycloak and
+back, and `/api/me` shows your name; with no session, `/api/me` is `401`.
+
+### 2.5 The web app: sign in, sign out, guarded pages
+
+- React Router: a public home page, the applicant area, and `/admin`, each guarded by `/me`
+  and the realm it reports.
+- "Sign in" and "Register" for applicants on the home page; the admin sign-in only at
+  `/admin`, not linked from public pages.
+- A header with the signed-in name and "Sign out". Types regenerated from the contract.
+- Tests for each guard (signed out, wrong realm, right realm).
+
+_You see:_ the whole journey in the browser: register, verify, sign in, sign out.
+
+### 2.6 Admin sign-in with MFA
+
+The test admin signs in, scans the QR code with an authenticator app, and enters the code. A
+test checks the realm requires TOTP, so it can't be turned off by accident.
+
+_You see:_ the admin journey in the browser, with your authenticator app.
+
+### 2.7 Checks, CI and docs
+
+- The cross-realm tests and the Keycloak tests run in CI (Testcontainers on GitHub's runners).
+- README (how to sign in locally, the test users), `.env.example`, the private note
+  `.local/notes/phase-2.md`.
+- The phase pull request, green.
+
+_You see:_ the pull request with CI green; then you merge.
+
+## To decide during this phase
+
+These come up as we reach the step; I'll ask, and each answer gets an ADR if it shapes the
+system.
+
+- **Where sessions live (2.4):** in the API's memory (lost on restart, one instance only) or in
+  Postgres (Spring Session JDBC: survives restarts, more instances possible).
+- **Session lifetimes (2.2, 2.4):** the actual numbers for applicants and admins.
+- **Applicant password policy (2.2):** length and rules.
+- **One browser, two roles (2.4):** whether someone can be signed in as an applicant and as an
+  admin in the same browser at once, or the second sign-in replaces the first.

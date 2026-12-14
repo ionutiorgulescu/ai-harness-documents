@@ -162,6 +162,13 @@ Create the public repo `ai-harness-documents`, push `main`, open the phase 1 pul
 CI go green, then turn on branch protection on `main` requiring `ci-ok`. Before each of these I
 ask you first, because they are public.
 
+**Done (2026-12-14).** Published at
+[github.com/ionutiorgulescu/ai-harness-documents](https://github.com/ionutiorgulescu/ai-harness-documents).
+Before pushing, the history was checked for secrets, `.env` and personal data; the first commit's
+author email was changed to GitHub's no-reply address. Pull request #1 passed all 11 CI checks on
+its first run and was merged. `main` is protected: changes only through pull requests, the
+`CI passed` check (from GitHub Actions) required, no force pushes or deletion, admins included.
+
 ## To decide during this phase
 
 These come up as we reach the step; I'll ask, and each answer gets an ADR if it shapes the
