@@ -80,16 +80,26 @@ services:
     image: quay.io/keycloak/keycloak:26.8.2
     restart: unless-stopped
     # Development mode: plain HTTP, no hostname checks. Storage is the Postgres database below.
-    command: [start-dev]
+    # --import-realm loads infra/keycloak/realms/*.json, but only realms that don't exist yet:
+    # after changing a file, `pnpm infra:reset` (ADR 0020).
+    command: [start-dev, --import-realm]
+    volumes:
+      - ./infra/keycloak/realms:/opt/keycloak/data/import:ro
     environment:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak}
       KC_HEALTH_ENABLED: 'true'
-      # The first admin of Keycloak's own master realm (not an app admin; those come in phase 2).
+      # The first admin of Keycloak's own master realm (not an app admin: those are in the admins realm).
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # Filled into the realm files' ${...} placeholders at import, so no secret is in the files.
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:5174}
+      KEYCLOAK_APPLICANTS_CLIENT_SECRET: ${KEYCLOAK_APPLICANTS_CLIENT_SECRET:-applicants-local-secret}
+      KEYCLOAK_ADMINS_CLIENT_SECRET: ${KEYCLOAK_ADMINS_CLIENT_SECRET:-admins-local-secret}
+      KEYCLOAK_TEST_APPLICANT_PASSWORD: ${KEYCLOAK_TEST_APPLICANT_PASSWORD:-applicant-local-password}
+      KEYCLOAK_TEST_ADMIN_PASSWORD: ${KEYCLOAK_TEST_ADMIN_PASSWORD:-admin-local-password}
     ports:
       - 127.0.0.1:${KEYCLOAK_PORT:-8180}:8080
     depends_on:

@@ -88,6 +88,18 @@ Keycloak only imports a realm that doesn't exist yet, so changing these files me
 _You see:_ both realms in the Keycloak console after `pnpm infra:up`; the applicants realm's
 login page has a "Register" link, the admins realm's doesn't.
 
+**Done (2026-12-14).** `infra/keycloak/realms/applicants.json` and `admins.json`, imported by
+`start-dev --import-realm`. Sessions: applicants idle 30 min, max 10 h; admins idle 15 min, max
+8 h; access tokens 5 min. Passwords (both realms): at least 15 characters, no composition rules,
+not the username or email (NIST SP 800-63B-4). Brute-force protection: 5 failures, then
+waits up to 15 min. Secrets and test passwords are `${...}` placeholders filled from the
+environment at import. Checked against the running Keycloak: every setting applied; the
+applicants login page offers "Register", the admins page doesn't; a redirect to another site
+and a sign-in without PKCE are refused. Learned: a `requiredActions` list in a realm file
+replaces Keycloak's built-in list, so the admins file carries the full list, with
+`CONFIGURE_TOTP` as a default action; a new admin created in the console must set up TOTP.
+Registration can't send its verification email until step 2.3.
+
 ### 2.3 Brevo for Keycloak's emails (needs you)
 
 You create the Brevo account (if not yet), verify a sender address and create an SMTP key; you
@@ -130,7 +142,10 @@ _You see:_ the whole journey in the browser: register, verify, sign in, sign out
 ### 2.6 Admin sign-in with MFA
 
 The test admin signs in, scans the QR code with an authenticator app, and enters the code. A
-test checks the realm requires TOTP, so it can't be turned off by accident.
+test checks the realm requires TOTP, so it can't be turned off by accident. Also checked here:
+whether an admin can remove their own authenticator (Keycloak's `delete_credential` action) and
+then sign in with a password only; if so, the admins' sign-in flow makes the code required
+rather than conditional.
 
 _You see:_ the admin journey in the browser, with your authenticator app.
 

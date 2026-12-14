@@ -117,6 +117,10 @@ pnpm check                  # every stack's checks and tests
 | Postgres       | `127.0.0.1:5434`                      |
 | LocalStack     | http://127.0.0.1:4567                 |
 
+Test users (synthetic; passwords in `.env`): `applicant@example.test` in the applicants realm,
+and `admin@example.test` in the admins realm, which asks for an authenticator app at the first
+sign-in.
+
 Everything listens on `127.0.0.1` only, on ports that don't clash with the usual defaults.
 `pnpm infra:reset` stops the containers and deletes their data; `pnpm infra:up` then starts
 fresh.
