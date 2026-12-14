@@ -26,10 +26,30 @@ Store files the way a real system would, with AWS APIs, while staying local.
 
 ## Trade-offs accepted
 
-- LocalStack now needs a free account and an auth token, and the free Hobby plan is for
-  non-commercial use only (found while building `ai-harness-lab`). Phase 1 must confirm that the
-  plan covers the services used here.
+- LocalStack needs a free account and an auth token, and the free Hobby plan is for
+  non-commercial use only.
 - LocalStack emulates encryption; it proves the code path, not real key protection.
+- **No persistence on the Hobby plan** (see below): restarting LocalStack empties buckets and
+  queues. Accepted for development with synthetic data, rather than switching to open-source
+  look-alikes (MinIO for S3 and ElasticMQ for SQS: persistent, but no KMS emulation) or paying for
+  LocalStack Base.
+
+## Licensing check (phase 1, step 1.2, 2026-12-14)
+
+From LocalStack's licensing page ("as of March 23rd, 2026") and the S3, SQS and KMS service
+pages:
+
+- The **Hobby** plan is free and for non-commercial use; an auth token is mandatory to start
+  LocalStack.
+- **S3, SQS and KMS** are all included in Hobby.
+- **Local state persistence is not** included in Hobby (Base and above only).
+- IAM policy enforcement is not included in Hobby, so bucket policies are not enforced locally.
+- Not documented: whether SSE-KMS encryption and "block public access" are actually applied, not
+  just accepted by the API. Step 1.4 checks this against a running container.
+
+Consequences of no persistence: an init script creates the bucket, the KMS key and the queues
+at every start, and in development LocalStack and Postgres are reset together (`infra:reset`), so
+no application points to a file that no longer exists.
 
 ## Consequences
 
@@ -38,4 +58,11 @@ Store files the way a real system would, with AWS APIs, while staying local.
 
 ## Revisit when
 
-LocalStack's terms change, or the app is deployed to real AWS.
+LocalStack's terms change, the lost state on restart slows development down, or the app is
+deployed to real AWS.
+
+## Sources
+
+- LocalStack pricing: <https://localstack.cloud/pricing>
+- LocalStack plans and services per plan: <https://docs.localstack.cloud/aws/licensing/>
+- S3 on LocalStack: <https://docs.localstack.cloud/aws/services/s3/>

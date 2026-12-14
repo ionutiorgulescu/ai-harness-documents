@@ -38,6 +38,16 @@ token). Findings go into ADR 0006 (and a new ADR if the plan doesn't cover somet
 
 *You see:* a short table of versions and the LocalStack answer.
 
+**Done (2026-12-14).** Versions pinned in [ADR 0013](../adr/0013-version-policy.md). LocalStack
+Hobby covers S3, SQS and KMS but has no persistence; accepted, see
+[ADR 0006](../adr/0006-documents-in-s3-on-localstack.md). Carried into later steps:
+
+- 1.3: install Node 26 locally (`nvm install 26`).
+- 1.4: check against a running LocalStack that SSE-KMS and "block public access" are applied;
+  an init script creates bucket, key and queues at every start.
+- 1.4 needs a current AWS CLI (the installed one is 2.1.7, from 2020) for the manual checks.
+- 1.11 needs the GitHub CLI (`gh`, not installed) or creating the repo in the browser.
+
 ### 1.3 Root tooling
 
 pnpm workspace, `.nvmrc`, strict TypeScript base config, ESLint, Prettier, EditorConfig,
