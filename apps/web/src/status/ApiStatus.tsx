@@ -1,6 +1,6 @@
 import { Badge, Group, Loader, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { getApiHealth } from '../api/health';
+import { getApiHealth } from '../api/client';
 
 /** Whether the Java API (and through it, the database) is up, checked every 10 seconds. */
 export function ApiStatus() {

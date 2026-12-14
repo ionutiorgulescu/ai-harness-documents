@@ -27,6 +27,8 @@ Phase 1 of 11: the walking skeleton. See the [plan](docs/plan/plan.md).
 ## Documentation
 
 - [Plan](docs/plan/plan.md): phases and open questions
+- [API contracts](contracts/): the OpenAPI files every service and client is checked against;
+  after changing `api.openapi.yaml`, run `pnpm web:types`
 - [Architecture decisions](docs/adr/README.md): every decision, with the options considered, why
   it was chosen and the trade-offs accepted
 

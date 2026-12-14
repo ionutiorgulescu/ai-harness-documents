@@ -126,6 +126,13 @@ now, linted in CI. The web app's typed client is generated from the API contract
 
 _You see:_ `pnpm contracts:lint` passes; the web app uses the generated type.
 
+**Done (2026-12-14).** Contracts for the API and the gateway, linted by Redocly. The web app's
+types are generated from the API contract and called through openapi-fetch; the Java tests check
+real responses against the contract, and Schemathesis checks the gateway
+([ADR 0017](../adr/0017-contract-first-apis.md)). Each check was broken on purpose and failed.
+Packages published less than a day ago are no longer installed, by pnpm or uv
+([ADR 0013](../adr/0013-version-policy.md)).
+
 ### 1.9 CI (GitHub Actions) and Dependabot
 
 One workflow, one job per stack, each run only when its files change (everything runs on

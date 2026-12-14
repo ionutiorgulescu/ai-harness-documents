@@ -25,7 +25,13 @@ dev = [
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
+    "schemathesis>=4.35.3",
 ]
+
+[tool.uv]
+# Like pnpm's minimumReleaseAge: a package version published less than a day ago is not used,
+# which gives the registry time to pull a compromised release before we install it.
+exclude-newer = "1 day"
 
 # --- Ruff: linter + formatter (ESLint + Prettier in one tool) ---------------------------
 [tool.ruff]

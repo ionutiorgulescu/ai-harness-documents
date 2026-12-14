@@ -14,7 +14,7 @@ function renderStatus() {
 }
 
 function stubFetch(response: () => Promise<Response>) {
-  const fetch = vi.fn(response);
+  const fetch = vi.fn((_request: Request) => response());
   vi.stubGlobal('fetch', fetch);
   return fetch;
 }
@@ -26,7 +26,8 @@ describe('ApiStatus', () => {
     renderStatus();
 
     expect(await screen.findByText('Up')).toBeInTheDocument();
-    expect(fetch).toHaveBeenCalledWith('/api/actuator/health');
+    const [request] = fetch.mock.calls[0] as unknown as [Request];
+    expect(new URL(request.url).pathname).toBe('/api/actuator/health');
   });
 
   it('shows Down when the API answers with an error (e.g. the database is down)', async () => {

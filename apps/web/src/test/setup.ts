@@ -9,29 +9,34 @@ afterEach(() => {
 
 // jsdom lacks two browser APIs Mantine uses (its docs list the same stubs): media queries for the
 // colour scheme and responsive props, and ResizeObserver for components that measure themselves.
-Object.defineProperty(window, 'matchMedia', {
-  writable: true,
-  value: (query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    dispatchEvent: () => false,
-  }),
-});
+// Tests marked `@vitest-environment node` (the contract drift test) have no window to stub.
+if (typeof window !== 'undefined') stubBrowserApis();
 
-class ResizeObserverStub {
-  observe() {
-    return undefined;
+function stubBrowserApis() {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    }),
+  });
+
+  class ResizeObserverStub {
+    observe() {
+      return undefined;
+    }
+    unobserve() {
+      return undefined;
+    }
+    disconnect() {
+      return undefined;
+    }
   }
-  unobserve() {
-    return undefined;
-  }
-  disconnect() {
-    return undefined;
-  }
+  globalThis.ResizeObserver = ResizeObserverStub;
 }
-globalThis.ResizeObserver = ResizeObserverStub;

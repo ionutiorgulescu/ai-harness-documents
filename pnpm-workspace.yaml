@@ -7,5 +7,11 @@ allowBuilds:
   # Its postinstall would rewrite git hooks; hooks are installed by the `prepare` script instead.
   simple-git-hooks: false
 
-minimumReleaseAgeExclude:
-  - prettier@3.10.3
+# Packages published less than a day ago are refused (pnpm's default minimumReleaseAge), and
+# strict mode makes that an error instead of a silently added exception.
+minimumReleaseAgeStrict: true
+
+overrides:
+  # openapi-typescript 7 asks for TypeScript 5 but only uses its stable printer API, which
+  # TypeScript 6 keeps; the drift test (apps/web/scripts/generate.test.ts) proves the output.
+  'openapi-typescript>typescript:peer': '^6.0.0'

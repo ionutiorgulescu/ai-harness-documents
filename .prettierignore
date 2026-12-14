@@ -3,3 +3,5 @@ build/
 coverage/
 pnpm-lock.yaml
 .local/
+# Generated from the API contract; a drift test compares the exact bytes (pnpm web:types).
+apps/web/src/api/schema.d.ts

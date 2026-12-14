@@ -15,6 +15,7 @@ export default tseslint.config(
       '**/.venv/**',
       '**/build/**', // Gradle output
       '**/.gradle/**',
+      'apps/web/src/api/schema.d.ts', // generated from the API contract
     ],
   },
 

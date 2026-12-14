@@ -27,6 +27,9 @@ Option 1. Rules:
 - Databases and infrastructure: the newest release that is past its `.0` (Postgres 18, not 19.0).
 - Libraries and tools: the latest stable release that the rest of the toolchain supports.
 - Everything is pinned to an exact version; Dependabot proposes updates as pull requests.
+- A package version published **less than a day ago** is not installed (pnpm's
+  `minimumReleaseAge`, strict; uv's `exclude-newer = "1 day"`). A compromised release is
+  usually pulled from the registry within hours, and a day's wait is cheap. Added 2026-12-14.
 
 Pinned at the start:
 
@@ -56,6 +59,7 @@ libraries everywhere else.
 ## Trade-offs accepted
 
 - TypeScript stays on 6.0 until the linters support 7, missing the faster native compiler.
+- The newest release of a package can be up to a day away (e.g. Prettier 3.10.2, not 3.10.3).
 - Postgres 19 features are not available.
 
 ## Consequences

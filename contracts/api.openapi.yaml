@@ -1,0 +1,80 @@
+openapi: 3.1.1
+info:
+  title: Document checks API
+  version: 1.0.0
+  summary: The Java service's public API, used by the web app.
+  description: |
+    Applicants submit applications and follow them; admins review the ones the agent sends
+    them. In the walking skeleton (phase 1) only the health check exists.
+
+    This file is the source of truth for the API (ADR 0017). Rules:
+
+    - **The Java service is checked against it.** Tests validate real responses against the
+      schema this file gives for their path, method and status.
+    - **The web app is generated from it.** Its TypeScript types come from this file
+      (`pnpm web:types`), so a change here that the web app doesn't handle fails `tsc`.
+    - **Changes are additive.** New response fields may appear; clients ignore fields they
+      don't know.
+    - **Naming.** JSON fields are `camelCase`.
+    - **Errors** use RFC 9457 problem details (`application/problem+json`).
+  license:
+    name: MIT
+    identifier: MIT
+
+servers:
+  - url: http://127.0.0.1:8091
+    description: Local development
+
+# No authentication yet: login with Keycloak comes in phase 2.
+security: []
+
+tags:
+  - name: health
+    description: Whether the service and its database are up
+
+paths:
+  /actuator/health:
+    get:
+      operationId: health
+      tags: [health]
+      summary: Health, including the database
+      description: |
+        UP when the service can serve requests and reach Postgres. Details of each check are
+        hidden: they would tell a caller more about the system than it needs.
+      responses:
+        '200':
+          description: The service and its database are up.
+          content:
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/Health'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: Something the service needs is down, e.g. the database.
+          content:
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/Health'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN, OUT_OF_SERVICE, UNKNOWN]
+        groups:
+          description: The health groups that can be asked for separately.
+          type: array
+          items:
+            type: string
+      examples:
+        - status: UP
+          groups: [liveness, readiness]

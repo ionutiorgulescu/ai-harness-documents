@@ -33,7 +33,7 @@ class ApiApplicationTest {
 
     @Test
     void health_is_up_with_the_database() throws Exception {
-        HttpResponse<String> response = get("/actuator/health");
+        HttpResponse<String> response = ApiContract.check("GET", get("/actuator/health"));
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("\"status\":\"UP\"");
