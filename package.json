@@ -16,6 +16,12 @@
     "format:check": "prettier --check .",
     "check": "pnpm ts:check",
     "ts:check": "pnpm lint && pnpm format:check",
+    "infra:up": "docker compose --project-directory . -f infra/docker-compose.yml up -d --wait",
+    "infra:down": "docker compose --project-directory . -f infra/docker-compose.yml down",
+    "infra:reset": "docker compose --project-directory . -f infra/docker-compose.yml down --volumes",
+    "infra:ps": "docker compose --project-directory . -f infra/docker-compose.yml ps",
+    "infra:logs": "docker compose --project-directory . -f infra/docker-compose.yml logs -f",
+    "infra:config": "docker compose --project-directory . -f infra/docker-compose.yml config --quiet",
     "prepare": "simple-git-hooks"
   },
   "devDependencies": {

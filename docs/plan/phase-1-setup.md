@@ -72,6 +72,13 @@ Health checks on all three, data in named volumes, scripts `infra:up`, `infra:do
 _You see:_ all three healthy in `pnpm infra:ps`; the Keycloak admin console opens; an `aws`
 command against LocalStack lists (empty) buckets and queues.
 
+**Done (2026-12-14).** Host ports: Postgres 5434, LocalStack 4567, Keycloak 8180. Region
+`eu-central-1`. An init script creates the `documents` bucket (private, SSE-KMS by default), the
+`documents` KMS key, and the `applications` queue with its dead-letter queue (after 5 failed
+receives). Keycloak stores its data in its own database ([ADR 0014](../adr/0014-keycloak-storage.md)).
+Tested: LocalStack's free plan does not enforce encryption or access to S3, only presigned-link
+validity; access is enforced by our API instead ([ADR 0006](../adr/0006-documents-in-s3-on-localstack.md)).
+
 ### 1.5 Java API skeleton (`services/api`)
 
 Gradle (Kotlin DSL) with a Java 25 toolchain, Spring Boot, a health endpoint, connection to
@@ -128,9 +135,6 @@ ask you first, because they are public.
 These come up as we reach the step; I'll ask, and each answer gets an ADR if it shapes the
 system.
 
-- **Keycloak's database** (1.4): its own schema in the app's Postgres, a separate Postgres, or
-  Keycloak's built-in dev storage.
-- **License** (1.3): MIT like `ai-harness-lab`, or another.
 - **Java module layout** (1.5): one module now, or a framework-free `core` module plus a Spring
   `app` module as in `ai-harness-lab`.
 - **Anything the version check (1.2) turns up**, e.g. a LocalStack service not in the free plan.

@@ -19,3 +19,4 @@ New ADRs copy [`template.md`](template.md); superseded ADRs are kept and marked.
 | [0011](0011-english-ui.md)                       | App and emails in English; documents in Romanian                               | Accepted |
 | [0012](0012-personal-data-posture.md)            | Synthetic data only, built to hold real personal data later                    | Accepted |
 | [0013](0013-version-policy.md)                   | Version policy: newest LTS runtimes, mature databases, latest stable libraries | Accepted |
+| [0014](0014-keycloak-storage.md)                 | Keycloak stores its data in its own database in the app's Postgres             | Accepted |
