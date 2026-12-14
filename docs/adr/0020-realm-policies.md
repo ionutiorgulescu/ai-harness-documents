@@ -55,7 +55,8 @@ Login pages:
 ## Consequences
 
 - A test checks that the admins realm requires TOTP, so it can't be turned off by accident.
-- `.env.example` lists the Brevo SMTP settings with an empty key.
+- `.env.example` lists the Brevo SMTP settings with an empty key. Brevo's SMTP key (used here)
+  is a different credential from its API key (the app's own emails, phase 4).
 
 ## Revisit when
 

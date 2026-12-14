@@ -109,6 +109,16 @@ through Brevo's SMTP relay.
 _You see:_ register a test applicant with an inbox you own; the verification email arrives;
 the link confirms the account.
 
+**Done (2026-12-14).** The applicants realm sends through Brevo's SMTP relay
+(`smtp-relay.brevo.com`, port 587 with STARTTLS). The login, key and sender come from `.env`
+(`BREVO_SMTP_LOGIN`, `BREVO_SMTP_KEY`, `EMAIL_FROM`). Brevo has two kinds of credential: an
+**SMTP key** for SMTP (Keycloak) and an **API key** for its HTTP API (the app's own emails,
+phase 4). A real "verify your email" message was sent through Keycloak and arrived. Its link pointed at
+`localhost:8080`, Keycloak's address inside its container, because Keycloak builds links from
+the request's address; `KC_HOSTNAME` now fixes it to `http://127.0.0.1:8180` for links and the
+token issuer alike. Then a registration from the account page with a real inbox: the email
+arrived, its link opened on `127.0.0.1:8180`, and the account was verified.
+
 ### 2.4 The API signs people in (Spring Security as the BFF)
 
 - The contract first: `GET /me` (who is signed in, and in which realm), sign-out, and a `401`

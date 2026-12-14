@@ -91,6 +91,11 @@ services:
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak}
       KC_HEALTH_ENABLED: 'true'
+      # The address browsers use. Links in emails and the token issuer are always built from it,
+      # not from whichever address a request happened to use (e.g. localhost:8080 inside the
+      # container). Services in Compose may still call keycloak:8080 directly (backchannel).
+      KC_HOSTNAME: http://127.0.0.1:${KEYCLOAK_PORT:-8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: 'true'
       # The first admin of Keycloak's own master realm (not an app admin: those are in the admins realm).
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
@@ -100,6 +105,11 @@ services:
       KEYCLOAK_ADMINS_CLIENT_SECRET: ${KEYCLOAK_ADMINS_CLIENT_SECRET:-admins-local-secret}
       KEYCLOAK_TEST_APPLICANT_PASSWORD: ${KEYCLOAK_TEST_APPLICANT_PASSWORD:-applicant-local-password}
       KEYCLOAK_TEST_ADMIN_PASSWORD: ${KEYCLOAK_TEST_ADMIN_PASSWORD:-admin-local-password}
+      # Brevo's SMTP relay, for the applicants' verification emails (ADR 0020). No defaults:
+      # without them registration can't send its email.
+      BREVO_SMTP_LOGIN: ${BREVO_SMTP_LOGIN:-}
+      BREVO_SMTP_KEY: ${BREVO_SMTP_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
     ports:
       - 127.0.0.1:${KEYCLOAK_PORT:-8180}:8080
     depends_on:

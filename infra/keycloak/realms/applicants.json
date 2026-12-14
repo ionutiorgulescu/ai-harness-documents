@@ -25,6 +25,18 @@
   "ssoSessionMaxLifespan": 36000,
   "accessTokenLifespan": 300,
 
+  "smtpServer": {
+    "host": "smtp-relay.brevo.com",
+    "port": "587",
+    "starttls": "true",
+    "ssl": "false",
+    "auth": "true",
+    "user": "${BREVO_SMTP_LOGIN}",
+    "password": "${BREVO_SMTP_KEY}",
+    "from": "${EMAIL_FROM}",
+    "fromDisplayName": "Document checks"
+  },
+
   "clients": [
     {
       "clientId": "documents-api",
