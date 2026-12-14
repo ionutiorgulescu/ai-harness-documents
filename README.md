@@ -35,7 +35,7 @@ Phase 1 of 11: the walking skeleton. See the [plan](docs/plan/plan.md).
 - Node 26 (see `.nvmrc`) and pnpm 12
 - Java 25 (Eclipse Temurin): `brew install --cask temurin@25`; the build never downloads a JDK
 - Docker, and a free LocalStack account for its auth token (see `.env.example`)
-- More are added as the services arrive (Python 3.14 with uv)
+- Python 3.14 with [uv](https://docs.astral.sh/uv/): `brew install uv` (uv installs Python itself)
 
 ## Getting started
 
@@ -44,6 +44,7 @@ pnpm install
 cp .env.example .env        # then set LOCALSTACK_AUTH_TOKEN
 pnpm infra:up               # Postgres, LocalStack, Keycloak
 pnpm api:dev                # Java API on http://127.0.0.1:8091/actuator/health
+pnpm ai:dev                 # model gateway on http://127.0.0.1:8101/health
 pnpm check                  # every stack's checks and tests
 ```
 

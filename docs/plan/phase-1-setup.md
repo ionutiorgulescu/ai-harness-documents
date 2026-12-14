@@ -101,6 +101,11 @@ pytest, a Dockerfile.
 
 _You see:_ the service starts, `/health` answers; `uv run pytest` passes; the image builds.
 
+**Done (2026-12-14).** uv project on Python 3.14, FastAPI, port 8101, `/health`. Settings
+validated at start-up (a bad value exits with code 1 and names the variable, never its value);
+JSON or readable logs; ruff, mypy (strict), import-linter layer rules, 21 tests. Image builds,
+runs as non-root and turns healthy. Model providers come in phase 6.
+
 ### 1.7 Web app skeleton (`apps/web`)
 
 React + Vite + TypeScript (strict), Vitest with Testing Library, one page that calls the API's

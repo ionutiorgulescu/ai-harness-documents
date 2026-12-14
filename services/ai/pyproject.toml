@@ -1,0 +1,90 @@
+[project]
+name = "ai-gateway"
+version = "0.0.0"
+description = "Model gateway: reads documents and asks a language model (Ollama or the Claude API) to extract fields and judge rules."
+readme = "README.md"
+license = "MIT"
+# The exact interpreter is pinned in .python-version; this is the supported range.
+requires-python = ">=3.14"
+classifiers = ["Private :: Do Not Upload"] # PyPI rejects uploads with this classifier
+dependencies = [
+    "fastapi>=0.168.0",
+    "pydantic-settings>=2.16.4",
+    "structlog>=26.1.0",
+    "uvicorn>=0.56.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1", # FastAPI's TestClient sends its requests with it
+    "import-linter>=2.17",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+# --- Ruff: linter + formatter (ESLint + Prettier in one tool) ---------------------------
+[tool.ruff]
+target-version = "py314"
+line-length = 100 # matches Prettier's printWidth in the TypeScript code
+
+[tool.ruff.lint]
+select = [
+    "E", "W", # pycodestyle: basic style errors
+    "F",      # pyflakes: unused imports/variables, undefined names
+    "I",      # isort: import order (like eslint-plugin-import)
+    "N",      # pep8-naming: snake_case functions, PascalCase classes
+    "UP",     # pyupgrade: use modern syntax for the target Python
+    "B",      # bugbear: likely bugs (mutable default arguments, ...)
+    "SIM",    # simplify: needlessly complex code
+    "C4",     # comprehensions: idiomatic list/dict/set building
+    "PT",     # pytest style
+    "DTZ",    # datetimes must carry a time zone
+    "S",      # bandit: security checks
+    "T20",    # no print(): use the logger (like no-console)
+    "RUF",    # ruff's own rules
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"] # `assert` is how pytest tests assert
+
+# --- mypy: static type checking (tsc --strict) ------------------------------------------
+[tool.mypy]
+strict = true
+disallow_any_explicit = true  # no hand-written `Any` (like no-explicit-any); use `object`
+warn_unreachable = true
+files = ["src", "tests"]
+plugins = ["pydantic.mypy"] # understands model fields, validators and constructors
+
+# --- pytest: test runner (Vitest) -------------------------------------------------------
+[tool.pytest]
+testpaths = ["tests"]
+# importlib mode: tests import the installed package, never files next to them (src layout).
+addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
+xfail_strict = true
+filterwarnings = ["error"] # a warning is a bug we haven't looked at yet
+
+# --- import-linter: architecture rules (like ArchUnit / our ESLint import rules) --------
+[tool.importlinter]
+root_package = "ai_gateway"
+include_external_packages = true # needed to forbid third-party imports
+
+[[tool.importlinter.contracts]]
+name = "Layers: each module imports only from the layers below it"
+type = "layers"
+layers = [
+    "ai_gateway.__main__",                # entrypoint
+    "ai_gateway.app",                     # composition root: wires everything
+    "ai_gateway.api",                     # HTTP layer
+    "ai_gateway.config | ai_gateway.log", # app-wide, independent of each other
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the HTTP layer and the composition root know about the web framework"
+type = "forbidden"
+source_modules = ["ai_gateway.config", "ai_gateway.log"]
+forbidden_modules = ["fastapi", "starlette", "uvicorn"]
