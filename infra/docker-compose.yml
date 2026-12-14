@@ -1,0 +1,112 @@
+# Local infrastructure. Start with `pnpm infra:up`, stop with `pnpm infra:down`.
+#
+#   postgres    the app's database, plus a separate database for Keycloak
+#   localstack  S3 (documents), SQS (applications queue + dead-letter queue), KMS (encryption key)
+#   keycloak    identity provider; realms are added in phase 2
+#
+# Host ports differ from ai-harness-lab's so both stacks can run at once, and bind to 127.0.0.1
+# only. Credentials below are local development defaults, not secrets; override them in .env.
+#
+# LocalStack's free plan keeps no state across restarts (ADR 0006): its init script recreates the
+# bucket, key and queues at every start. Reset Postgres together with it: `pnpm infra:reset`.
+
+name: harness-documents
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-documents}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-documents}
+      POSTGRES_DB: ${POSTGRES_DB:-documents}
+      # Read by the init scripts: Keycloak's own database user, and the role the API runs as.
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak}
+      APP_DB_USER: ${APP_DB_USER:-documents_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-documents_app}
+    ports:
+      - 127.0.0.1:${POSTGRES_PORT:-5434}:5432
+    volumes:
+      # Postgres 18 images keep data in a versioned subfolder of /var/lib/postgresql.
+      - postgres-data:/var/lib/postgresql
+      # Runs once, when the data volume is empty.
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Ready, and the init scripts really ran: if one failed, Postgres would still start (with
+      # its data folder half set up) and look healthy without this role check.
+      test:
+        - CMD-SHELL
+        - >-
+          pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" &&
+          psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -tAc
+          "SELECT 1 FROM pg_roles WHERE rolname = '$$APP_DB_USER'" | grep -q 1
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  localstack:
+    image: localstack/localstack:2026.11.3
+    restart: unless-stopped
+    environment:
+      SERVICES: s3,sqs,kms
+      LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:-}
+      # The address LocalStack puts in URLs it returns (queue URLs, presigned links).
+      LOCALSTACK_HOST: localhost:${LOCALSTACK_PORT:-4567}
+      AWS_DEFAULT_REGION: ${AWS_REGION:-eu-central-1}
+      # Check S3 request signatures, so expired or tampered presigned links are refused (403).
+      # Note: credentials and bucket policies are still not enforced on the free plan (ADR 0006).
+      S3_SKIP_SIGNATURE_VALIDATION: '0'
+    ports:
+      - 127.0.0.1:${LOCALSTACK_PORT:-4567}:4566
+    volumes:
+      # Runs every time LocalStack is ready: creates the key, bucket and queues.
+      - ./infra/localstack/ready.d:/etc/localstack/init/ready.d:ro
+    healthcheck:
+      # Healthy only once the init script has finished. The image ships no curl/wget, so this
+      # uses the Python interpreter LocalStack itself runs on.
+      test:
+        - CMD
+        - /opt/code/localstack/.venv/bin/python
+        - -c
+        - >-
+          import json, urllib.request;
+          r = json.load(urllib.request.urlopen('http://localhost:4566/_localstack/init/ready', timeout=4));
+          assert r['completed'] and all(s['state'] == 'SUCCESSFUL' for s in r['scripts'])
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    restart: unless-stopped
+    # Development mode: plain HTTP, no hostname checks. Storage is the Postgres database below.
+    command: [start-dev]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak}
+      KC_HEALTH_ENABLED: 'true'
+      # The first admin of Keycloak's own master realm (not an app admin; those come in phase 2).
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+    ports:
+      - 127.0.0.1:${KEYCLOAK_PORT:-8180}:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The image ships no curl/wget: ask the management port's readiness check over bash's
+      # /dev/tcp and look for a 200 answer.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          head -n1 <&3 | grep -q ' 200'
+      interval: 5s
+      timeout: 5s
+      retries: 36
+
+volumes:
+  postgres-data:

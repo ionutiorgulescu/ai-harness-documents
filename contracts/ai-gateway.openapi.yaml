@@ -1,0 +1,58 @@
+openapi: 3.1.1
+info:
+  title: Model gateway
+  version: 1.0.0
+  summary: The Python service between the Java service and the language models.
+  description: |
+    Reads documents and asks a model (Ollama or the Claude API, ADR 0003) to extract fields
+    and judge rules. It never decides an application or stores anything. In the walking
+    skeleton (phase 1) only the health check exists.
+
+    This file is the source of truth for the gateway's API (ADR 0017): the gateway is tested
+    against it with Schemathesis, and the Java service's client is built from it (phase 6).
+    Changes are additive within a version; errors are RFC 9457 problem details.
+  license:
+    name: MIT
+    identifier: MIT
+
+servers:
+  - url: http://127.0.0.1:8101
+    description: Local development
+
+# Called only by the Java service, on this machine. Service-to-service authentication comes
+# with any deployment beyond localhost.
+security: []
+
+tags:
+  - name: health
+    description: Liveness
+
+paths:
+  /health:
+    get:
+      operationId: health
+      tags: [health]
+      summary: Liveness, the process can serve HTTP
+      description: Never calls a model provider. Failing means "restart me".
+      responses:
+        '200':
+          description: The gateway is running.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status, version]
+      additionalProperties: false
+      properties:
+        status:
+          const: ok
+        version:
+          type: string
+      examples:
+        - status: ok
+          version: 0.0.0

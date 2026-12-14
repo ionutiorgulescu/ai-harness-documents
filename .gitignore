@@ -1,2 +1,40 @@
-.local/
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+*.tsbuildinfo
+
+# Test output
+coverage/
+
+# Environment (commit .env.example only)
 .env
+.env.*
+!.env.example
+
+# Runtime state
+*.log
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Private local notes and working agreement
+.local/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.import_linter_cache/
+
+# Gradle (services/api)
+.gradle/
+.kotlin/

@@ -1,0 +1,280 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: jobs only read the repository.
+permissions:
+  contents: read
+
+# A new push to the same branch cancels the run that is still in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# One workflow, one job per stack (ADR 0018). A pull request runs only the stacks it touches; a
+# push to main runs everything, so main is always fully checked. Branch protection requires only
+# the final `ci-ok` job, which stays valid as jobs are added.
+
+jobs:
+  changes:
+    name: Detect changed stacks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # lets the filter list a pull request's files through the API
+    outputs:
+      typescript: ${{ steps.filter.outputs.typescript }}
+      java: ${{ steps.filter.outputs.java }}
+      ai: ${{ steps.filter.outputs.ai }}
+      infra: ${{ steps.filter.outputs.infra }}
+    steps:
+      # Actions are pinned to commit SHAs (a tag can be moved); Dependabot keeps them current.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          # Shared inputs (the contracts, CI itself) run every stack that depends on them.
+          filters: |
+            workflow: &workflow
+              - .github/workflows/ci.yml
+            contracts: &contracts
+              - contracts/**
+            typescript:
+              - *workflow
+              - *contracts
+              - apps/**
+              - package.json
+              - pnpm-lock.yaml
+              - pnpm-workspace.yaml
+              - .nvmrc
+              - tsconfig*.json
+              - '*.config.{js,ts}'
+              - redocly.yaml
+            java:
+              - *workflow
+              - *contracts
+              - services/api/**
+              - infra/postgres/** # the tests run the real Postgres init scripts
+              - infra/docker-compose.yml # the image smoke test starts its Postgres
+            ai:
+              - *workflow
+              - *contracts
+              - services/ai/**
+            infra:
+              - *workflow
+              - infra/**
+
+  # Prettier covers Markdown, YAML and JSON as well as code, so it runs on every change.
+  format:
+    name: Formatting
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1 (reads packageManager)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+
+  typescript:
+    name: Web app and contracts — typecheck, lint, test, build
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.typescript == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm contracts:lint # the OpenAPI contracts (Redocly)
+      # Includes the drift test: the web app's API types must match contracts/api.openapi.yaml.
+      - run: pnpm test:coverage
+      - run: pnpm web:build
+
+  java:
+    name: Java API — format, compile checks, architecture rules, tests
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.java == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The JDK the build expects (Temurin 25); Gradle never downloads one.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      # Caches Gradle and its dependencies between runs, and checks the wrapper jar's checksum
+      # against Gradle's published ones.
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # Spotless, Error Prone, NullAway, -Werror, ArchUnit, and the tests (Testcontainers
+      # Postgres, and real responses checked against the API contract).
+      - run: ./gradlew check
+
+  java-image:
+    name: Java API — build image and smoke-test it
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.java == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t api:ci services/api
+      # The service migrates the database at start-up, runs as the limited app role, and its
+      # health includes the database. So the smoke test starts the same Postgres as local
+      # development (init scripts included) and waits for its health check.
+      - name: Start Postgres and the container, and wait until its health check passes
+        run: |
+          docker compose --project-directory . -f infra/docker-compose.yml up -d --wait postgres
+          docker run -d --name api --network harness-documents_default \
+            -e POSTGRES_HOST=postgres -e POSTGRES_PORT=5432 api:ci
+          for _ in $(seq 1 60); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' api)
+            [ "$status" = healthy ] && exit 0
+            sleep 1
+          done
+          docker logs api
+          exit 1
+
+  ai:
+    name: Model gateway — lint, types, import rules, tests
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.ai == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/ai
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Installs uv; uv installs the Python version from services/ai/.python-version.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.13
+          enable-cache: true
+          cache-dependency-glob: services/ai/uv.lock
+      - run: uv sync --locked # fails if uv.lock is out of date with pyproject.toml
+      - run: uv run ruff format --check .
+      - run: uv run ruff check --output-format=github . # annotates the pull request's diff
+      - run: uv run mypy
+      - run: uv run lint-imports
+      # Includes Schemathesis: the gateway against contracts/ai-gateway.openapi.yaml.
+      - run: uv run pytest
+
+  ai-image:
+    name: Model gateway — build image and smoke-test it
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.ai == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t ai-gateway:ci services/ai
+      - name: Start the container and wait until its health check passes
+        run: |
+          docker run -d --name ai-gateway ai-gateway:ci
+          for _ in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' ai-gateway)
+            [ "$status" = healthy ] && exit 0
+            sleep 1
+          done
+          docker logs ai-gateway
+          exit 1
+
+  infra:
+    name: Infrastructure — validate the Compose file
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Parses and resolves the file without starting anything.
+      - run: docker compose --project-directory . -f infra/docker-compose.yml config --quiet
+      # The init scripts run in the containers; they fail there if they aren't executable.
+      - run: |
+          for f in infra/postgres/init/*.sh infra/localstack/ready.d/*.sh; do
+            [ -x "$f" ] || { echo "::error file=$f::not executable"; exit 1; }
+          done
+
+  commitlint:
+    name: Conventional commits
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Lint every commit in the pull request
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec commitlint --from "$BASE" --to "$HEAD" --verbose
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # every commit, not only the last one
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # The single required check. A skipped job (stack not touched) counts as fine; a failed or
+  # cancelled one fails the gate.
+  ci-ok:
+    name: CI passed
+    if: always()
+    needs: [changes, format, typescript, java, java-image, ai, ai-image, infra, commitlint, secrets]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fail if any job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+      - run: echo "All jobs passed or were not needed."

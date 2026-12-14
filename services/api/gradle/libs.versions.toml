@@ -1,0 +1,51 @@
+# Every version in the build, in one place (like package.json + its lockfile's top level).
+# Policy: ADR 0013 (latest stable that the rest of the toolchain supports, pinned exactly).
+
+[versions]
+java = "25"
+junit = "6.1.3"
+assertj = "3.27.7"
+spotless = "8.12.0"
+palantir-java-format = "2.103.0"
+errorprone = "2.53.0"
+errorprone-gradle = "5.2.0"
+nullaway = "0.14.4"
+jspecify = "1.0.1"
+spring-boot = "4.2.0"
+archunit = "1.5.1"
+json-schema-validator = "3.0.9"
+
+[libraries]
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" } # version from the BOM
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
+assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
+
+# Spring Boot (app module only). The BOM sets the versions of the starters below.
+spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
+spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
+spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+spring-boot-starter-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdbc" } # JdbcClient + HikariCP pool
+spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
+flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
+postgresql = { module = "org.postgresql:postgresql" } # the JDBC driver
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
+testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind" } # Jackson 3, version from the BOM
+jackson-dataformat-yaml = { module = "tools.jackson.dataformat:jackson-dataformat-yaml" } # reads the OpenAPI contract in tests
+json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "json-schema-validator" } # checks responses against it
+
+# Checkers that run inside javac (configured in build-logic)
+errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
+nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
+
+# Gradle plugins used by build-logic's convention plugins
+spotless-gradle-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
+errorprone-gradle-plugin = { module = "net.ltgt.gradle:gradle-errorprone-plugin", version.ref = "errorprone-gradle" }
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

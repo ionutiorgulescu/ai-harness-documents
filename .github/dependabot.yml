@@ -1,0 +1,109 @@
+# Dependabot proposes updates as pull requests, which run CI like any other (ADR 0018).
+# Every ecosystem waits 14 days after a release before proposing it: an automatic update gets a
+# longer wait than a version a person picks by hand (one day, ADR 0013).
+version: 2
+updates:
+  # The web app and the root tooling (pnpm workspace).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      # One pull request for all minor and patch tooling updates instead of a dozen.
+      dev-tooling:
+        dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # Held on purpose: typescript-eslint supports TypeScript below 6.1 only (ADR 0013).
+      - dependency-name: typescript
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      # Node's types follow the Node version we run (.nvmrc); bumped by hand together with it.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+
+  # Java API: the version catalog, the plugins in build-logic, and the Gradle wrapper.
+  - package-ecosystem: gradle
+    directory: /services/api
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+
+  # Base images of the Java API (Temurin JDK and JRE, pinned by digest).
+  - package-ecosystem: docker
+    directory: /services/api
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: build
+    ignore:
+      # A new Java major is moved to by hand, everywhere at once (the next LTS, ADR 0013).
+      - dependency-name: eclipse-temurin
+        update-types: [version-update:semver-major]
+
+  # Model gateway: the packages in services/ai/uv.lock.
+  - package-ecosystem: uv
+    directory: /services/ai
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      dev-tooling:
+        dependency-type: development
+        update-types: [minor, patch]
+
+  # Base images of the model gateway (pinned by digest).
+  - package-ecosystem: docker
+    directory: /services/ai
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: build
+    ignore:
+      # Python 3.14 is pinned in .python-version and pyproject.toml too: a new minor version is
+      # moved to by hand, everywhere at once. Patch releases still come through.
+      - dependency-name: python
+        update-types: [version-update:semver-minor]
+
+  # The images in infra/docker-compose.yml (Postgres, LocalStack, Keycloak).
+  - package-ecosystem: docker-compose
+    directory: /infra
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: build
+    ignore:
+      # A new Postgres major is a decision (ADR 0013: mature versions), not a weekly bump.
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+
+  # The actions in .github/workflows (pinned by commit SHA).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: ci
