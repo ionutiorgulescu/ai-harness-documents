@@ -142,6 +142,11 @@ Dependabot for npm, Gradle, uv, Docker and Actions.
 
 _You see:_ the workflow file, ready to run on the first push.
 
+**Done (2026-12-14).** `.github/workflows/ci.yml`, `.github/dependabot.yml` and a pull request
+template ([ADR 0018](../adr/0018-ci-and-dependency-updates.md)). Checked locally: every job's
+commands, both image smoke tests (healthy in 6 s each), and the workflow's structure (every job
+in the gate, every action pinned to a SHA). The first real run is on publishing (step 1.11).
+
 ### 1.10 Docs
 
 README front page (what the app does, how to run it, links to the plan and ADRs), any ADRs
