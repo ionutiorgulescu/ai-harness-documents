@@ -113,6 +113,11 @@ health through the Vite proxy and shows the result.
 
 _You see:_ `pnpm web:dev` opens a page saying the API is up (or down).
 
+**Done (2026-12-14).** React 19 + Vite on port 5174, Mantine 9 for the UI, TanStack Query for
+server data ([ADR 0016](../adr/0016-web-app-stack.md)). One page shows whether the API is up,
+refreshed every 10 seconds; checked in a browser with the API running and stopped. 4 tests; the
+production build works. The health call is a plain `fetch` until step 1.8.
+
 ### 1.8 Contracts (`contracts/`)
 
 OpenAPI files for the Java API and the Python gateway, holding only the health endpoints for

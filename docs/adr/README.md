@@ -21,3 +21,4 @@ New ADRs copy [`template.md`](template.md); superseded ADRs are kept and marked.
 | [0013](0013-version-policy.md)                   | Version policy: newest LTS runtimes, mature databases, latest stable libraries            | Accepted |
 | [0014](0014-keycloak-storage.md)                 | Keycloak stores its data in its own database in the app's Postgres                        | Accepted |
 | [0015](0015-java-service-foundations.md)         | Java service: framework-free core, Spring MVC on virtual threads, a limited database role | Accepted |
+| [0016](0016-web-app-stack.md)                    | Web app: React and Vite, Mantine for the UI, TanStack Query for server data               | Accepted |

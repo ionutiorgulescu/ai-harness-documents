@@ -45,6 +45,7 @@ cp .env.example .env        # then set LOCALSTACK_AUTH_TOKEN
 pnpm infra:up               # Postgres, LocalStack, Keycloak
 pnpm api:dev                # Java API on http://127.0.0.1:8091/actuator/health
 pnpm ai:dev                 # model gateway on http://127.0.0.1:8101/health
+pnpm web:dev                # web app on http://127.0.0.1:5174
 pnpm check                  # every stack's checks and tests
 ```
 
