@@ -152,6 +152,10 @@ in the gate, every action pinned to a SHA). The first real run is on publishing 
 README front page (what the app does, how to run it, links to the plan and ADRs), any ADRs
 decided during this phase, and the private note `.local/notes/phase-1.md`.
 
+**Done (2026-12-14).** The README is the front page: what the app does, a diagram of how the
+parts fit, what phase 1 delivers, how each stack is checked, the layout, and how to run it. The
+plan's decisions table lists every ADR.
+
 ### 1.11 Publish to GitHub (only with your yes)
 
 Create the public repo `ai-harness-documents`, push `main`, open the phase 1 pull request, watch
@@ -163,4 +167,11 @@ ask you first, because they are public.
 These come up as we reach the step; I'll ask, and each answer gets an ADR if it shapes the
 system.
 
-- **Anything the version check (1.2) turns up**, e.g. a LocalStack service not in the free plan.
+- ~~**Anything the version check (1.2) turns up**, e.g. a LocalStack service not in the free
+  plan.~~ Settled: the Hobby plan has S3, SQS and KMS but doesn't enforce access rules
+  ([0006](../adr/0006-documents-in-s3-on-localstack.md)); TypeScript held at 6.0
+  ([0013](../adr/0013-version-policy.md)). Also decided along the way: Keycloak's storage
+  ([0014](../adr/0014-keycloak-storage.md)), the Java foundations
+  ([0015](../adr/0015-java-service-foundations.md)), the web stack
+  ([0016](../adr/0016-web-app-stack.md)), contracts ([0017](../adr/0017-contract-first-apis.md))
+  and CI ([0018](../adr/0018-ci-and-dependency-updates.md)).

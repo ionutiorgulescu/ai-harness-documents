@@ -8,27 +8,34 @@ The first process is a **car sale (seller side)**: a Romanian ID document and a 
 contract, both PDFs. The app is not tied to it: every process is a **case type**, so other
 documents and other rules can be added later without changing the code.
 
-Status: planning. Each phase is detailed and agreed before any code is written.
+Status: phase 1 (the walking skeleton) built; it is published in its last step. Each phase is
+detailed and agreed before any code is written.
 
 ## 1. Decisions so far
 
 Every decision has an ADR in [`docs/adr`](../adr/README.md) with the options considered, why it
 was chosen and the trade-offs accepted. New decisions get an ADR in the same pull request.
 
-| Topic      | Decision                                                                                                                                                                  | ADR                                                                                     |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Decisions  | Recorded as ADRs, with why and trade-offs.                                                                                                                                | [0001](../adr/0001-record-decisions-as-adrs.md)                                         |
-| Repo       | Public portfolio repo. Tooling and conventions taken from `ai-harness-lab` (lint, CI, ADRs, contract-first API, Conventional Commits, one PR per block). No code from it. | –                                                                                       |
-| Stack      | React + Vite web app; Java / Spring Boot API with the agent harness; Python model gateway.                                                                                | [0002](../adr/0002-stack-and-service-split.md)                                          |
-| Model      | The gateway switches between Ollama (local) and the Claude API through config.                                                                                            | [0003](../adr/0003-switchable-model-provider.md)                                        |
-| Case types | Processes defined as versioned files; three kinds of rules.                                                                                                               | [0004](../adr/0004-case-types-as-versioned-files.md), [0005](../adr/0005-rule-kinds.md) |
-| Files      | Private, encrypted S3 bucket on LocalStack.                                                                                                                               | [0006](../adr/0006-documents-in-s3-on-localstack.md)                                    |
-| Queue      | SQS on LocalStack, with a dead-letter queue.                                                                                                                              | [0007](../adr/0007-sqs-queue-with-dead-letter-queue.md)                                 |
-| Login      | Keycloak, one realm for applicants and a separate realm for admins.                                                                                                       | [0008](../adr/0008-keycloak-two-realms.md)                                              |
-| Applicants | Have accounts and see their applications and the status of each.                                                                                                          | [0009](../adr/0009-applicant-accounts.md)                                               |
-| Email      | Brevo, also in local development (real emails to real inboxes; key only in `.env`).                                                                                       | [0010](../adr/0010-email-via-brevo.md)                                                  |
-| Language   | App and emails in English; documents in Romanian.                                                                                                                         | [0011](../adr/0011-english-ui.md)                                                       |
-| Data       | Synthetic documents only for now, but built so it could hold real personal data later.                                                                                    | [0012](../adr/0012-personal-data-posture.md)                                            |
+| Topic         | Decision                                                                                                                                                                  | ADR                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Decisions     | Recorded as ADRs, with why and trade-offs.                                                                                                                                | [0001](../adr/0001-record-decisions-as-adrs.md)                                         |
+| Repo          | Public portfolio repo. Tooling and conventions taken from `ai-harness-lab` (lint, CI, ADRs, contract-first API, Conventional Commits, one PR per block). No code from it. | –                                                                                       |
+| Stack         | React + Vite web app; Java / Spring Boot API with the agent harness; Python model gateway.                                                                                | [0002](../adr/0002-stack-and-service-split.md)                                          |
+| Model         | The gateway switches between Ollama (local) and the Claude API through config.                                                                                            | [0003](../adr/0003-switchable-model-provider.md)                                        |
+| Case types    | Processes defined as versioned files; three kinds of rules.                                                                                                               | [0004](../adr/0004-case-types-as-versioned-files.md), [0005](../adr/0005-rule-kinds.md) |
+| Files         | Private, encrypted S3 bucket on LocalStack.                                                                                                                               | [0006](../adr/0006-documents-in-s3-on-localstack.md)                                    |
+| Queue         | SQS on LocalStack, with a dead-letter queue.                                                                                                                              | [0007](../adr/0007-sqs-queue-with-dead-letter-queue.md)                                 |
+| Login         | Keycloak, one realm for applicants and a separate realm for admins.                                                                                                       | [0008](../adr/0008-keycloak-two-realms.md)                                              |
+| Applicants    | Have accounts and see their applications and the status of each.                                                                                                          | [0009](../adr/0009-applicant-accounts.md)                                               |
+| Email         | Brevo, also in local development (real emails to real inboxes; key only in `.env`).                                                                                       | [0010](../adr/0010-email-via-brevo.md)                                                  |
+| Language      | App and emails in English; documents in Romanian.                                                                                                                         | [0011](../adr/0011-english-ui.md)                                                       |
+| Data          | Synthetic documents only for now, but built so it could hold real personal data later.                                                                                    | [0012](../adr/0012-personal-data-posture.md)                                            |
+| Versions      | Newest LTS runtimes, mature databases, latest stable libraries, exact pins; nothing published less than a day ago.                                                        | [0013](../adr/0013-version-policy.md)                                                   |
+| Keycloak data | Its own database and role in the app's Postgres.                                                                                                                          | [0014](../adr/0014-keycloak-storage.md)                                                 |
+| Java API      | Framework-free core, Spring MVC on virtual threads, a limited database role.                                                                                              | [0015](../adr/0015-java-service-foundations.md)                                         |
+| Web app       | React and Vite, Mantine for the UI, TanStack Query for server data.                                                                                                       | [0016](../adr/0016-web-app-stack.md)                                                    |
+| Contracts     | Hand-written OpenAPI; clients generated from it, services tested against it.                                                                                              | [0017](../adr/0017-contract-first-apis.md)                                              |
+| CI            | GitHub Actions, one job per stack, one gate job; Dependabot for updates.                                                                                                  | [0018](../adr/0018-ci-and-dependency-updates.md)                                        |
 
 ## 2. Case types
 
@@ -83,4 +90,5 @@ Decided:
 - **Format of case-type files** (YAML or JSON) and of the rules inside them: phase 3.
 - **Saving to Postgres and sending to SQS consistently** (e.g. an outbox table): phase 4.
 - **Which email address gets notifications** (account or form): phase 4.
-- **LocalStack Hobby plan** covers S3, SQS and the encryption we need: checked in phase 1.
+- ~~**LocalStack Hobby plan** covers S3, SQS and the encryption we need.~~ Checked in phase 1:
+  it does, but doesn't enforce access rules, so the API enforces them ([0006](../adr/0006-documents-in-s3-on-localstack.md)).
