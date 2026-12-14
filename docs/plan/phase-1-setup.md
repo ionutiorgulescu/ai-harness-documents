@@ -88,6 +88,12 @@ Postgres with Flyway (an empty first migration), formatting and static checks as
 _You see:_ the service starts, `/health` answers and includes the database; `./gradlew check`
 passes; the image builds and passes its health check.
 
+**Done (2026-12-14).** Modules `core` (framework-free, guarded) and `app` (Spring Boot 4.2, MVC
+on virtual threads), package `lab.aidocuments`, port 8091, health at `/actuator/health`. The app
+connects as `documents_app` (rows only); Flyway migrates as the owner. 23 tests, including
+database-role tests against the real setup scripts. Image builds, runs as non-root and turns
+healthy. See [ADR 0015](../adr/0015-java-service-foundations.md).
+
 ### 1.6 Python gateway skeleton (`services/ai`)
 
 uv project, FastAPI, a health endpoint, settings validated at start-up, ruff, mypy (strict),
@@ -135,6 +141,4 @@ ask you first, because they are public.
 These come up as we reach the step; I'll ask, and each answer gets an ADR if it shapes the
 system.
 
-- **Java module layout** (1.5): one module now, or a framework-free `core` module plus a Spring
-  `app` module as in `ai-harness-lab`.
 - **Anything the version check (1.2) turns up**, e.g. a LocalStack service not in the free plan.

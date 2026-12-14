@@ -1,0 +1,49 @@
+# Configuration of the Java service. ${NAME:default} reads an environment variable (the names in
+# the repository's .env.example) and falls back to the value after the colon. Defaults are the
+# local development values from .env.example, not secrets.
+
+spring:
+  application:
+    name: api
+  main:
+    banner-mode: off
+  threads:
+    virtual:
+      enabled: true # each request runs on its own cheap virtual thread; blocking code stays simple
+  mvc:
+    problemdetails:
+      enabled: true # errors as RFC 9457 problem responses
+  # Postgres from infra/docker-compose.yml (pnpm infra:up). Two roles (ADR 0015):
+  #  - the app runs as APP_DB_USER, which may only read and write rows;
+  #  - Flyway applies db/migration at start-up as POSTGRES_USER, which owns the schema.
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:127.0.0.1}:${POSTGRES_PORT:5434}/${POSTGRES_DB:documents}
+    username: ${APP_DB_USER:documents_app}
+    password: ${APP_DB_PASSWORD:documents_app}
+  flyway:
+    user: ${POSTGRES_USER:documents}
+    password: ${POSTGRES_PASSWORD:documents}
+    placeholders:
+      appRole: ${APP_DB_USER:documents_app} # the role V1 grants row access to
+
+server:
+  address: ${API_HOST:127.0.0.1}
+  port: ${API_PORT:8091}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health # only /actuator/health; every other Actuator endpoint stays off
+  endpoint:
+    health:
+      probes:
+        enabled: true # adds /actuator/health/liveness and /actuator/health/readiness
+
+logging:
+  level:
+    root: ${LOG_LEVEL:info}
+  structured:
+    ecs:
+      service:
+        name: api # the service name in JSON logs

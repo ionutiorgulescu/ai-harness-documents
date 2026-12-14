@@ -33,13 +33,18 @@ Phase 1 of 11: the walking skeleton. See the [plan](docs/plan/plan.md).
 ## Requirements
 
 - Node 26 (see `.nvmrc`) and pnpm 12
-- More are added as the services arrive (Java 25, Python 3.14 with uv, Docker)
+- Java 25 (Eclipse Temurin): `brew install --cask temurin@25`; the build never downloads a JDK
+- Docker, and a free LocalStack account for its auth token (see `.env.example`)
+- More are added as the services arrive (Python 3.14 with uv)
 
 ## Getting started
 
 ```bash
 pnpm install
-pnpm check
+cp .env.example .env        # then set LOCALSTACK_AUTH_TOKEN
+pnpm infra:up               # Postgres, LocalStack, Keycloak
+pnpm api:dev                # Java API on http://127.0.0.1:8091/actuator/health
+pnpm check                  # every stack's checks and tests
 ```
 
 ## License
