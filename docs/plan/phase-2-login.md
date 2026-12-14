@@ -65,6 +65,11 @@ ADR or 0008 updated, whichever reads better; I'll show you).
 
 _You see:_ the ADRs, before any code.
 
+**Done (2026-12-14).** [ADR 0019](../adr/0019-backend-for-frontend-login.md): the
+backend-for-frontend, citing RFC 10017 (the IETF's best practice for browser-based apps, 2026),
+with the single-page app and token-mediating backend as the options that lost.
+[ADR 0020](../adr/0020-realm-policies.md): TOTP, Brevo for Keycloak's emails, the default theme.
+
 ### 2.2 Realms as code (`infra/keycloak/`)
 
 One file per realm, imported when Keycloak starts:

@@ -24,3 +24,5 @@ New ADRs copy [`template.md`](template.md); superseded ADRs are kept and marked.
 | [0016](0016-web-app-stack.md)                    | Web app: React and Vite, Mantine for the UI, TanStack Query for server data               | Accepted |
 | [0017](0017-contract-first-apis.md)              | Contract-first APIs: hand-written OpenAPI, both sides checked against it                  | Accepted |
 | [0018](0018-ci-and-dependency-updates.md)        | CI in GitHub Actions, one job per stack; Dependabot for updates                           | Accepted |
+| [0019](0019-backend-for-frontend-login.md)       | Sign-in through the API as a backend-for-frontend; no tokens in the browser               | Accepted |
+| [0020](0020-realm-policies.md)                   | Realm policies: TOTP for admins, verification email through Brevo, default login pages    | Accepted |
