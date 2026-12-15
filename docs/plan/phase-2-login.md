@@ -238,6 +238,15 @@ sign-in, the admin page, and a code asked again at the next sign-in.
 
 _You see:_ the pull request with CI green; then you merge.
 
+**Done (2026-12-15).** The Java job already ran the Keycloak tests (Testcontainers works on
+GitHub's runners); its description now says so. Images got their own decision
+([0023](../adr/0023-image-scanning-and-patching.md)): every image pinned by digest; Trivy fails
+CI on fixable HIGH and CRITICAL findings in our two images, and a weekly workflow reports on all
+five to the Security tab. The first scan found fixable issues in both of our images (glibc,
+OpenSSL, zstd, and old libraries bundled in pip); the runtime stages now install security
+updates at build, the gateway drops pip, and both scan clean and pass their health checks.
+README, `.env.example` and the private note `.local/notes/phase-2.md` are up to date.
+
 ## To decide during this phase
 
 These come up as we reach the step; I'll ask, and each answer gets an ADR if it shapes the

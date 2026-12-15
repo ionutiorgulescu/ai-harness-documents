@@ -52,15 +52,16 @@ Why each part is there, and what was traded off: [architecture decisions](docs/a
 
 ## Status
 
-**Phase 1 of 11, the walking skeleton.** Every part exists, starts and is checked by CI, but
-does nothing useful yet:
+**Phase 2 of 11, login.** People can sign in; nothing can be submitted yet:
 
-- Postgres, LocalStack (bucket, key, queues) and Keycloak start with one command.
-- The Java API connects to Postgres as a limited role and reports its health.
-- The model gateway reports its health.
-- The web app shows whether the API is up.
+- Applicants register (with a real verification email), sign in and sign out from the web app.
+- Admins sign in with a password and an authenticator-app code, every time.
+- The browser holds only an HttpOnly session cookie; tokens stay in the API, and sessions are
+  stored encrypted in Postgres. Each realm reaches only its own pages and endpoints.
+- Every image is pinned by digest and scanned for known vulnerabilities.
 
-Next: login with the two Keycloak realms (phase 2). The full list is in the
+Phase 1 built the walking skeleton: every service starts with one command and reports its
+health. Next: case types as versioned files (phase 3). The full list is in the
 [plan](docs/plan/plan.md).
 
 ## How it's checked
@@ -71,7 +72,7 @@ Next: login with the two Keycloak realms (phase 2). The full list is in the
 | Java API                 | Spotless, Error Prone, NullAway, `-Werror`, ArchUnit, JUnit with Testcontainers Postgres and Keycloak          |
 | Model gateway (Python)   | Ruff, strict mypy, import-linter, pytest                                                                       |
 | Contracts (`contracts/`) | Redocly lint; Java responses and the gateway (Schemathesis) tested against them; web types generated from them |
-| Images                   | each service's image is built, started, and must pass its own health check                                     |
+| Images                   | built, started, must pass their health check; Trivy scan of ours and of every image in the Compose file        |
 | Repository               | Prettier, Conventional Commits, gitleaks secret scan, Compose validation                                       |
 
 CI runs the stacks a pull request touches, and everything on `main`
@@ -118,8 +119,8 @@ pnpm check                  # every stack's checks and tests
 | LocalStack     | http://127.0.0.1:4567                 |
 
 Test users (synthetic; passwords in `.env`): `applicant@example.test` in the applicants realm,
-and `admin@example.test` in the admins realm, which asks for an authenticator app at the first
-sign-in.
+and `admin@example.test` in the admins realm. Admins set up an authenticator app at their first
+sign-in, and need a code from it at every sign-in after.
 
 Signing in goes through the API, which keeps the tokens and gives the browser a session cookie
 ([0019](docs/adr/0019-backend-for-frontend-login.md)). Open http://127.0.0.1:5174: applicants
@@ -127,8 +128,9 @@ sign in or register there and land on their applications. Admins sign in at
 http://127.0.0.1:5174/admin, which no public page links to.
 
 Everything listens on `127.0.0.1` only, on ports that don't clash with the usual defaults.
-`pnpm infra:reset` stops the containers and deletes their data; `pnpm infra:up` then starts
-fresh.
+`pnpm infra:reset` stops the containers and deletes their data, including any accounts you
+created; `pnpm infra:up` then starts fresh. Keycloak imports the realm files
+(`infra/keycloak/realms/`) only into a fresh database, so a change to them needs a reset.
 
 ## Personal data
 

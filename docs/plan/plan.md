@@ -40,6 +40,7 @@ was chosen and the trade-offs accepted. New decisions get an ADR in the same pul
 | Realm policies | TOTP for admins; verification email through Brevo; Keycloak's default login pages.                                                                                        | [0020](../adr/0020-realm-policies.md)                                                   |
 | Sessions       | Encrypted in Postgres; one realm per browser; lifetimes enforced by the API; back-channel logout from Keycloak.                                                           | [0021](../adr/0021-sessions.md)                                                         |
 | Web pages      | React Router loaders ask `/me` before a page renders; applicants land on `/applications`; Register opens Keycloak's form.                                                 | [0022](../adr/0022-web-routing-and-guards.md)                                           |
+| Images         | Pinned by digest; Trivy fails CI on fixable HIGH/CRITICAL in our images and reports the rest weekly; OS updates applied at build.                                         | [0023](../adr/0023-image-scanning-and-patching.md)                                      |
 
 ## 2. Case types
 

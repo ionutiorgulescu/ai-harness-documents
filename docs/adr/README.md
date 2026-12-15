@@ -28,3 +28,4 @@ New ADRs copy [`template.md`](template.md); superseded ADRs are kept and marked.
 | [0020](0020-realm-policies.md)                   | Realm policies: TOTP for admins, verification email through Brevo, default login pages    | Accepted |
 | [0021](0021-sessions.md)                         | Sessions: encrypted in Postgres, one realm per browser, ended by the API or Keycloak      | Accepted |
 | [0022](0022-web-routing-and-guards.md)           | Web pages: React Router loaders check the session before a page renders                   | Accepted |
+| [0023](0023-image-scanning-and-patching.md)      | Images: pinned by digest, scanned by Trivy, patched at build                              | Accepted |
