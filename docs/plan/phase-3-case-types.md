@@ -1,0 +1,141 @@
+# Phase 3: case types
+
+Goal: **a process is a versioned file**, validated against a schema, loaded by the API and
+shown to applicants. The first one is a minimal car sale: its documents and form fields only.
+Its rules come in phase 5, and the real form and uploads in phase 4.
+
+## Done when
+
+- `case-types/car-sale/1.yaml` exists, validates against `contracts/case-type.schema.json`, and
+  an editor autocompletes it from the schema.
+- The API refuses to start, with a message naming the file and the problem, when a case type is
+  invalid: against the schema, or against the checks a schema can't express (duplicate ids,
+  unknown references).
+- The API records every version it loads in Postgres with its SHA-256, and refuses to start when
+  a published version's file was changed or removed.
+- `GET /case-types` and `GET /case-types/{id}/versions/{version}` are in the contract, tested
+  against it, and reachable only when signed in.
+- A signed-in applicant sees a "Start an application" page listing the case types, and, for one,
+  the documents and form fields it asks for (read-only).
+- CI covers all of it, and the phase pull request is green.
+
+## Agreed for this phase
+
+| Topic    | Decision                                                                                                                                                                                              |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Format   | **YAML**, read with a strict YAML 1.2 parser (no `NO` turning into `false`), so files can carry comments and long plain-language text.                                                                |
+| Schema   | **JSON Schema in `contracts/`**, the contract for case types, as the OpenAPI files are for the APIs ([ADR 0017](../adr/0017-contract-first-apis.md)). The API adds the checks a schema can't express. |
+| Versions | **Immutable files, recorded in Postgres.** One file per version; a change is a new file. The API stores each version's SHA-256 and refuses to start if a published one changed.                       |
+| Scope    | **An API endpoint and a read-only page**, so the phase ends with something to click.                                                                                                                  |
+
+Already decided while planning ([ADR 0004](../adr/0004-case-types-as-versioned-files.md),
+[ADR 0005](../adr/0005-rule-kinds.md)): case types are files in the repo, changed by pull
+request; every application is checked against the version it was submitted under; rules are of
+three kinds (fixed, model, escalation), and fixed checks are named code the files refer to. The
+code stays generic: nothing outside a case-type file may mention "car" or "CNP".
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    F["case-types/car-sale/1.yaml"] -->|YAML 1.2| L[API loader]
+    S["contracts/case-type.schema.json"] -->|validate| L
+    L -->|"id, version, SHA-256"| P[(Postgres: case_type_versions)]
+    L --> R[Case types in memory]
+    R --> E["GET /case-types"]
+    E --> W[Web app: Start an application]
+```
+
+NestJS terms: the loader is a provider that reads and validates config files in `onModuleInit`
+and fails the boot if one is wrong (like `ConfigModule` with a Joi schema, but for whole
+documents); the endpoints are a plain read-only controller.
+
+## Steps
+
+Each step ends with something you can run or see. We stop after each one.
+
+### 3.1 Decisions on record
+
+ADRs for the choices above: **0024 case-type format and schema** (YAML 1.2 and JSON Schema, with
+JSON and Java-first as the options that lost) and **0025 case-type versions** (immutable files
+with a Postgres record, against a CI-only guard and versions in git).
+
+_You see:_ the ADRs, before any code.
+
+### 3.2 The schema (`contracts/case-type.schema.json`)
+
+- JSON Schema 2020-12: the case type's id, version, title and description; its **documents**
+  (id, title, accepted file types, maximum size, the fields to read from each); its **form
+  fields** (id, label, type, required, and per type: length, pattern, choices, range). Rules
+  stay out until phase 5 adds them to the schema.
+- Example files, valid and invalid, that the tests run the schema against.
+- Schema changes stay backwards compatible: every published version must keep validating. A test
+  checks that.
+
+_You see:_ the schema, and an invalid example failing with a readable message.
+
+### 3.3 The first case type (`case-types/car-sale/1.yaml`)
+
+The two documents (`id-card`, `sale-contract`) and a few obvious form fields. The full list of
+fields and checks is phase 5's job, and will be version 2: that's versioning shown working.
+
+_You see:_ the file, autocompleted and checked in your editor.
+
+### 3.4 The API loads case types
+
+- A loader reads every file under `case-types/`, parses YAML 1.2, validates it against the
+  schema, then runs the checks a schema can't express: unique ids, the folder and file name
+  match the file's id and version, references point somewhere.
+- Invalid files stop the start-up with every problem listed, file and path included.
+- The case types are plain Java records in `core`, with no Spring or YAML library in sight
+  (the ArchUnit rules hold).
+
+_You see:_ the API refusing to start on a broken file, and starting on the real one.
+
+### 3.5 Versions recorded in Postgres
+
+- A migration adds `case_type_versions` (id, version, SHA-256, first loaded).
+- At start-up the API records new versions and compares the rest: a changed or missing published
+  file stops it.
+- Tests: an edited file, a removed file, a new version added next to an old one.
+
+_You see:_ the table, and the API refusing an edited version.
+
+### 3.6 The endpoints
+
+- Contract first: `GET /case-types` (each case type's latest version, summarised) and
+  `GET /case-types/{id}/versions/{version}` (one version in full).
+- Signed-in callers only; tested against the contract.
+
+_You see:_ the JSON from both endpoints.
+
+### 3.7 The web page
+
+- "Start an application" (`/applications/new`), reached from the applications page: the case
+  types, and for one of them the documents and form fields it asks for. Read-only: the form that
+  submits is phase 4.
+- Types generated from the contract.
+
+_You see:_ the page in the browser.
+
+### 3.8 Checks, CI and docs
+
+- The case-type tests in CI; the Java test JVM allowed native access
+  (`--enable-native-access=ALL-UNNAMED`), so Testcontainers' warning goes.
+- README (case types, how to add a version), the private note `.local/notes/phase-3.md`.
+- The phase pull request, green.
+
+_You see:_ the pull request with CI green; then you merge.
+
+## To decide during this phase
+
+These come up as we reach the step; I'll ask, and each answer gets an ADR if it shapes the
+system.
+
+- **Form field types (3.2):** which types the first version supports (text, date, number,
+  choice, email…), and how much validation each carries.
+- **Which libraries (3.4):** the YAML 1.2 parser and the JSON Schema validator for Java, checked
+  against the version policy.
+- **Who may read case types (3.6):** applicants only, or admins too.
+- **"Latest" (3.6):** whether new applications always use the newest version, or a version can be
+  withdrawn.
