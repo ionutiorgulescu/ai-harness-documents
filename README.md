@@ -68,7 +68,7 @@ Next: login with the two Keycloak realms (phase 2). The full list is in the
 | Stack                    | Checks                                                                                                         |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | Web app (TypeScript)     | strict `tsc`, ESLint (type-aware, React hooks), Vitest and Testing Library, production build                   |
-| Java API                 | Spotless, Error Prone, NullAway, `-Werror`, ArchUnit, JUnit with a Testcontainers Postgres                     |
+| Java API                 | Spotless, Error Prone, NullAway, `-Werror`, ArchUnit, JUnit with Testcontainers Postgres and Keycloak          |
 | Model gateway (Python)   | Ruff, strict mypy, import-linter, pytest                                                                       |
 | Contracts (`contracts/`) | Redocly lint; Java responses and the gateway (Schemathesis) tested against them; web types generated from them |
 | Images                   | each service's image is built, started, and must pass its own health check                                     |
@@ -120,6 +120,11 @@ pnpm check                  # every stack's checks and tests
 Test users (synthetic; passwords in `.env`): `applicant@example.test` in the applicants realm,
 and `admin@example.test` in the admins realm, which asks for an authenticator app at the first
 sign-in.
+
+Signing in goes through the API, which keeps the tokens and gives the browser a session cookie
+([0019](docs/adr/0019-backend-for-frontend-login.md)). Until the web app has its sign-in pages,
+open http://127.0.0.1:5174/api/oauth2/authorization/applicants (or `.../admins`), then
+http://127.0.0.1:5174/api/me shows who is signed in.
 
 Everything listens on `127.0.0.1` only, on ports that don't clash with the usual defaults.
 `pnpm infra:reset` stops the containers and deletes their data; `pnpm infra:up` then starts

@@ -38,6 +38,7 @@ was chosen and the trade-offs accepted. New decisions get an ADR in the same pul
 | CI             | GitHub Actions, one job per stack, one gate job; Dependabot for updates.                                                                                                  | [0018](../adr/0018-ci-and-dependency-updates.md)                                        |
 | Sign-in        | Through the API as a backend-for-frontend; the browser holds only a session cookie.                                                                                       | [0019](../adr/0019-backend-for-frontend-login.md)                                       |
 | Realm policies | TOTP for admins; verification email through Brevo; Keycloak's default login pages.                                                                                        | [0020](../adr/0020-realm-policies.md)                                                   |
+| Sessions       | Encrypted in Postgres; one realm per browser; lifetimes enforced by the API; back-channel logout from Keycloak.                                                           | [0021](../adr/0021-sessions.md)                                                         |
 
 ## 2. Case types
 

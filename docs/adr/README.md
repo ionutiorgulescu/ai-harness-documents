@@ -26,3 +26,4 @@ New ADRs copy [`template.md`](template.md); superseded ADRs are kept and marked.
 | [0018](0018-ci-and-dependency-updates.md)        | CI in GitHub Actions, one job per stack; Dependabot for updates                           | Accepted |
 | [0019](0019-backend-for-frontend-login.md)       | Sign-in through the API as a backend-for-frontend; no tokens in the browser               | Accepted |
 | [0020](0020-realm-policies.md)                   | Realm policies: TOTP for admins, verification email through Brevo, default login pages    | Accepted |
+| [0021](0021-sessions.md)                         | Sessions: encrypted in Postgres, one realm per browser, ended by the API or Keycloak      | Accepted |

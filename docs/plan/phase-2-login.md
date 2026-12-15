@@ -138,6 +138,49 @@ arrived, its link opened on `127.0.0.1:8180`, and the account was verified.
 _You see:_ in a browser, `/api/oauth2/authorization/applicants` takes you to Keycloak and
 back, and `/api/me` shows your name; with no session, `/api/me` is `401`.
 
+**Done (2026-12-14).** The contract came first: `/me`, `POST /logout` (which returns Keycloak's
+sign-out address for the web app to open, since a `fetch` can't follow a redirect to another
+site), `/applicant/ping` and `/admin/ping`, and `401`/`403` as problem responses. The client
+registrations are written in code, not discovered from Keycloak at start-up, so the API and its
+image test start without Keycloak; the issuer is still checked on every ID token. Sessions live
+in Postgres ([0021](../adr/0021-sessions.md)), each realm with its own idle and maximum
+lifetime. Ten tests sign in through Keycloak's real login form, in a Testcontainers Keycloak
+with the repo's realm files. They cover:
+
+- `401` without a session;
+- each realm landing on its page and refused the other's area;
+- no token reaching the browser;
+- a code stolen from another browser signing nobody in;
+- the second realm replacing the first;
+- both lifetimes;
+- sign-out needing the CSRF header and ending both sessions.
+
+Loosening the realm rule or the maximum lifetime on purpose made four of them fail. In the
+browser pane, through the web app's proxy, the test applicant signed in and `/api/me` showed
+Ana Test. JavaScript could read only `XSRF-TOKEN`, not `SESSION`. Along the way: Keycloak
+refuses to start with an empty `EMAIL_FROM` (the realm's sender), so the compose default is now
+`no-reply@example.test`. A fresh clone without `.env` would have failed.
+
+Then two hardening changes, after asking what someone with the database could do:
+
+- **Sessions are stored encrypted, as JSON.** Spring Session's default is Java serialization
+  that anyone with the table can read, and a changed row could make the API run code. Each
+  attribute is now JSON, encrypted with AES-256-GCM and a key from config. A changed row, or one
+  written with another key, counts as absent.
+- **Back-channel logout.** Ending a session in Keycloak, or signing out there, now ends the API
+  session that came from it, and only that one: the `sid` is matched.
+
+Two of Spring's defaults kept state in the API's memory, against
+[0021](../adr/0021-sessions.md): Keycloak's tokens, and the list of sessions for back-channel
+logout. Both now live in the Postgres session. Keeping the tokens across sign-in meant letting
+Spring change the session id (its default) and dropping the other realm's tokens explicitly. A
+refused request no longer creates a session either. 13 sign-in tests and 7 storage tests cover
+it, and each rule failed its test when loosened on purpose. In the browser pane:
+
+- the stored rows showed no email or token;
+- ending the Keycloak session from its admin CLI signed the browser out;
+- a full sign-out made Keycloak ask for the password again.
+
 ### 2.5 The web app: sign in, sign out, guarded pages
 
 - React Router: a public home page, the applicant area, and `/admin`, each guarded by `/me`
@@ -173,9 +216,8 @@ _You see:_ the pull request with CI green; then you merge.
 These come up as we reach the step; I'll ask, and each answer gets an ADR if it shapes the
 system.
 
-- **Where sessions live (2.4):** in the API's memory (lost on restart, one instance only) or in
-  Postgres (Spring Session JDBC: survives restarts, more instances possible).
+- **Where sessions live (2.4):** decided: Postgres ([0021](../adr/0021-sessions.md)).
 - **Session lifetimes (2.2, 2.4):** the actual numbers for applicants and admins.
 - **Applicant password policy (2.2):** length and rules.
-- **One browser, two roles (2.4):** whether someone can be signed in as an applicant and as an
-  admin in the same browser at once, or the second sign-in replaces the first.
+- **One browser, two roles (2.4):** decided: the second sign-in replaces the first
+  ([0021](../adr/0021-sessions.md)).
