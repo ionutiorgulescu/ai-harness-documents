@@ -153,9 +153,13 @@
       "serviceAccountsEnabled": false,
       "redirectUris": ["${WEB_ORIGIN}/api/login/oauth2/code/admins"],
       "webOrigins": [],
+      "frontchannelLogout": false,
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "${WEB_ORIGIN}/*"
+        "post.logout.redirect.uris": "${WEB_ORIGIN}/*",
+        "backchannel.logout.url": "${API_BACKCHANNEL_URL}/logout/connect/back-channel/admins",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "false"
       }
     }
   ],

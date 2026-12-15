@@ -101,15 +101,21 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       # Filled into the realm files' ${...} placeholders at import, so no secret is in the files.
       WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:5174}
+      # Where Keycloak tells the API that a session ended (back-channel logout, ADR 0021): the API
+      # on the host, as seen from this container. On Linux the API must then listen on an
+      # address containers reach (API_HOST), not only 127.0.0.1.
+      API_BACKCHANNEL_URL: ${API_BACKCHANNEL_URL:-http://host.docker.internal:8091}
       KEYCLOAK_APPLICANTS_CLIENT_SECRET: ${KEYCLOAK_APPLICANTS_CLIENT_SECRET:-applicants-local-secret}
       KEYCLOAK_ADMINS_CLIENT_SECRET: ${KEYCLOAK_ADMINS_CLIENT_SECRET:-admins-local-secret}
       KEYCLOAK_TEST_APPLICANT_PASSWORD: ${KEYCLOAK_TEST_APPLICANT_PASSWORD:-applicant-local-password}
       KEYCLOAK_TEST_ADMIN_PASSWORD: ${KEYCLOAK_TEST_ADMIN_PASSWORD:-admin-local-password}
-      # Brevo's SMTP relay, for the applicants' verification emails (ADR 0020). No defaults:
-      # without them registration can't send its email.
+      # Brevo's SMTP relay, for the applicants' verification emails (ADR 0020). The login and key
+      # have no defaults: without them registration can't send its email.
       BREVO_SMTP_LOGIN: ${BREVO_SMTP_LOGIN:-}
       BREVO_SMTP_KEY: ${BREVO_SMTP_KEY:-}
-      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_FROM: ${EMAIL_FROM:-no-reply@example.test} # Keycloak refuses to start with an empty sender
+    extra_hosts:
+      - host.docker.internal:host-gateway # built in on Docker Desktop; Linux needs it spelled out
     ports:
       - 127.0.0.1:${KEYCLOAK_PORT:-8180}:8080
     depends_on:
