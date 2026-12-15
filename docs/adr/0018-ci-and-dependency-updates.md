@@ -38,7 +38,11 @@ Option 3, as in `ai-harness-lab`:
   variables, never pasted into the script.
 - **Dependabot** proposes weekly updates for npm, Gradle, uv, Docker base images, the Compose
   images and the actions, each as a pull request that runs CI. It waits 14 days after a release
-  (a person picking a version by hand waits one day, ADR 0013). Version holds that are
+  (a person picking a version by hand waits one day, ADR 0013). For images, Dependabot can
+  only date a release on Docker Hub; from any other registry it proposes a new image at once.
+  So every image is pulled from Docker Hub, where each project publishes the same images
+  (Keycloak as `keycloak/keycloak`, uv as `astral/uv`; checked by digest, 2026-12-15). Security
+  updates don't wait. Version holds that are
   decisions are skipped: TypeScript above 6.0, a new Java or Postgres major, a new Python minor.
 
 ## Why
