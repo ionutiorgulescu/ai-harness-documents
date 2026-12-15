@@ -62,6 +62,11 @@ with a Postgres record, against a CI-only guard and versions in git).
 
 _You see:_ the ADRs, before any code.
 
+**Done (2026-12-15).** [ADR 0024](../adr/0024-case-type-format-and-schema.md): YAML 1.2 with no
+anchors or custom tags, the JSON Schema leading, compatible schema changes only.
+[ADR 0025](../adr/0025-case-type-versions.md): `case-types/<id>/<version>.yaml`, SHA-256 recorded
+at start-up, and a CI check against `main` so an edited version is caught at review.
+
 ### 3.2 The schema (`contracts/case-type.schema.json`)
 
 - JSON Schema 2020-12: the case type's id, version, title and description; its **documents**
@@ -97,6 +102,7 @@ _You see:_ the API refusing to start on a broken file, and starting on the real 
 - A migration adds `case_type_versions` (id, version, SHA-256, first loaded).
 - At start-up the API records new versions and compares the rest: a changed or missing published
   file stops it.
+- CI fails a pull request that changes or deletes a version file already on `main`.
 - Tests: an edited file, a removed file, a new version added next to an old one.
 
 _You see:_ the table, and the API refusing an edited version.
