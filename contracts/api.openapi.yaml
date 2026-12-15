@@ -89,6 +89,16 @@ paths:
         Keycloak then sends the browser to `/login/oauth2/code/{realm}`.
       parameters:
         - $ref: '#/components/parameters/Realm'
+        - name: register
+          in: query
+          required: false
+          allowEmptyValue: true
+          description: |
+            Applicants only: open Keycloak's registration form instead of the sign-in form
+            (OpenID Connect `prompt=create`). Present or absent; its value is ignored. The admins
+            realm has no registration, so there it changes nothing.
+          schema:
+            type: boolean
       responses:
         '302':
           description: Redirect to Keycloak's sign-in page.
@@ -107,8 +117,8 @@ paths:
       summary: Where Keycloak returns the browser after signing in
       description: |
         Exchanges the one-time code for tokens (server to server), starts a new session for
-        the realm and redirects into the web app: `/` for applicants, `/admin` for admins.
-        Only Keycloak sends browsers here.
+        the realm and redirects into the web app: `/applications` for applicants, `/admin` for
+        admins. Only Keycloak sends browsers here.
       parameters:
         - $ref: '#/components/parameters/Realm'
         - name: code

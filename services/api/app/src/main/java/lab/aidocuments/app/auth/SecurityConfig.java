@@ -59,11 +59,14 @@ class SecurityConfig {
                         .access(SessionRealm.required(Realm.ADMINS))
                         .anyRequest()
                         .denyAll())
-                // Signing in: GET /oauth2/authorization/{realm}, then Keycloak returns the browser to
+                // Signing in: GET /oauth2/authorization/{realm} (?register for Keycloak's registration
+                // form), then Keycloak returns the browser to
                 // /login/oauth2/code/{realm}. The session gets a new id (Spring's default protection
                 // against session fixation) and the other realm's tokens are dropped: one realm per
                 // browser (ADR 0021).
-                .oauth2Login(login -> login.successHandler((request, response, authentication) -> {
+                .oauth2Login(login -> login.authorizationEndpoint(
+                                start -> start.authorizationRequestResolver(new SignInRequests(registrations)))
+                        .successHandler((request, response, authentication) -> {
                             Realm realm = SessionRealm.of(authentication).orElseThrow();
                             for (Realm other : Realm.values()) {
                                 if (other != realm) {

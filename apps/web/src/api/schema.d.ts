@@ -54,8 +54,8 @@ export interface paths {
         /**
          * Where Keycloak returns the browser after signing in
          * @description Exchanges the one-time code for tokens (server to server), starts a new session for
-         *     the realm and redirects into the web app: `/` for applicants, `/admin` for admins.
-         *     Only Keycloak sends browsers here.
+         *     the realm and redirects into the web app: `/applications` for applicants, `/admin` for
+         *     admins. Only Keycloak sends browsers here.
          */
         get: operations["signInCallback"];
         put?: never;
@@ -309,7 +309,14 @@ export interface operations {
     };
     signIn: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Applicants only: open Keycloak's registration form instead of the sign-in form
+                 *     (OpenID Connect `prompt=create`). Present or absent; its value is ignored. The admins
+                 *     realm has no registration, so there it changes nothing.
+                 */
+                register?: boolean;
+            };
             header?: never;
             path: {
                 /** @description The Keycloak realm to sign in to. */

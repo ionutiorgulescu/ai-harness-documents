@@ -61,7 +61,7 @@ documents:
       client-secret: ${KEYCLOAK_APPLICANTS_CLIENT_SECRET:applicants-local-secret}
       idle-timeout: 30m
       max-lifetime: 10h
-      landing-path: /
+      landing-path: /applications
     admins:
       client-secret: ${KEYCLOAK_ADMINS_CLIENT_SECRET:admins-local-secret}
       idle-timeout: 15m

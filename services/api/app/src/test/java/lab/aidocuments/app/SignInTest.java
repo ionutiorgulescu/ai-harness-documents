@@ -87,17 +87,35 @@ class SignInTest {
     }
 
     @Test
-    void an_applicant_signs_in_lands_on_the_home_page_and_reaches_only_the_applicant_area() {
+    void an_applicant_signs_in_lands_on_their_applications_and_reaches_only_the_applicant_area() {
         Browser browser = new Browser();
 
         String landing = browser.signIn(api(), "applicants", TestKeycloak.APPLICANT, TestKeycloak.APPLICANT_PASSWORD);
 
-        assertThat(landing).isEqualTo(TestKeycloak.WEB_ORIGIN + "/");
+        assertThat(landing).isEqualTo(TestKeycloak.WEB_ORIGIN + "/applications");
         HttpResponse<String> me = get(browser, "/me");
         assertThat(me.statusCode()).isEqualTo(200);
         assertThat(me.body()).contains("\"realm\":\"applicants\"", "\"name\":\"Ana Test\"", TestKeycloak.APPLICANT);
         assertThat(get(browser, "/applicant/ping").statusCode()).isEqualTo(204);
         assertThat(get(browser, "/admin/ping").statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void register_opens_keycloaks_registration_form_for_applicants_only() {
+        Browser browser = new Browser();
+
+        String applicants = Browser.location(get(browser, "/oauth2/authorization/applicants?register"));
+        String admins = Browser.location(get(browser, "/oauth2/authorization/admins?register"));
+
+        assertThat(applicants).contains("prompt=create", "code_challenge=");
+        assertThat(browser.get(applicants).body())
+                .as("Keycloak's registration form")
+                .contains("id=\"kc-register-form\"");
+        assertThat(admins).doesNotContain("prompt=");
+        assertThat(browser.get(admins).body())
+                .as("the admins realm has no registration: its sign-in form")
+                .contains("id=\"kc-form-login\"")
+                .doesNotContain("kc-register-form");
     }
 
     @Test
