@@ -32,6 +32,12 @@ RUN --mount=type=cache,target=/root/.gradle \
 # --- runtime: the JRE and the application layers, nothing else --------------------------
 FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd AS runtime
 
+# The distribution's security updates, applied at every build: a fix reaches the image without
+# waiting for a rebuilt base image (ADR 0023). CI then scans the result.
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN groupadd --system --gid 10001 api \
     && useradd --system --uid 10001 --gid api --no-create-home --shell /usr/sbin/nologin api
 

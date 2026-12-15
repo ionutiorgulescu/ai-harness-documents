@@ -133,8 +133,9 @@ jobs:
       # Caches Gradle and its dependencies between runs, and checks the wrapper jar's checksum
       # against Gradle's published ones.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-      # Spotless, Error Prone, NullAway, -Werror, ArchUnit, and the tests (Testcontainers
-      # Postgres, and real responses checked against the API contract).
+      # Spotless, Error Prone, NullAway, -Werror, ArchUnit, and the tests: Testcontainers Postgres
+      # and Keycloak with the repo's realm files (sign-in, sessions, admins' MFA), and real
+      # responses checked against the API contract.
       - run: ./gradlew check
 
   java-image:
@@ -148,6 +149,17 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -t api:ci services/api
+      # Our own image must have no HIGH or CRITICAL vulnerability that has a fix (ADR 0023).
+      # Third-party images are reported, not blocking: image-scan.yml.
+      - name: Scan the image for fixable vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: api:ci
+          version: v0.70.0
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
       # The service migrates the database at start-up, runs as the limited app role, and its
       # health includes the database. So the smoke test starts the same Postgres as local
       # development (init scripts included) and waits for its health check.
@@ -202,6 +214,17 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -t ai-gateway:ci services/ai
+      # Our own image must have no HIGH or CRITICAL vulnerability that has a fix (ADR 0023).
+      # Third-party images are reported, not blocking: image-scan.yml.
+      - name: Scan the image for fixable vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ai-gateway:ci
+          version: v0.70.0
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
       - name: Start the container and wait until its health check passes
         run: |
           docker run -d --name ai-gateway ai-gateway:ci
