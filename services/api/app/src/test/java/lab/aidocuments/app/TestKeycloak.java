@@ -50,7 +50,8 @@ public final class TestKeycloak {
     private static KeycloakContainer started() {
         // Lets containers reach this machine's API_PORT as host.testcontainers.internal.
         Testcontainers.exposeHostPorts(API_PORT);
-        KeycloakContainer keycloak = new KeycloakContainer("quay.io/keycloak/keycloak:26.8.2")
+        KeycloakContainer keycloak = new KeycloakContainer(
+                        ComposeImages.of("keycloak").asCanonicalNameString())
                 .withRealmImportFiles("/realms/applicants.json", "/realms/admins.json")
                 // The realm files' ${...} placeholders.
                 .withEnv("WEB_ORIGIN", WEB_ORIGIN)

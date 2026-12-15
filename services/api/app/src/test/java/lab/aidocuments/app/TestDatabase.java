@@ -21,13 +21,14 @@ public final class TestDatabase {
     static final String APP_PASSWORD = "app-test-password";
     static final String KEYCLOAK_PASSWORD = "keycloak-test-password";
 
-    private static final PostgreSQLContainer POSTGRES = withInitScripts(new PostgreSQLContainer("postgres:18.7-alpine")
-            .withDatabaseName(OWNER)
-            .withUsername(OWNER)
-            .withPassword("owner-test-password")
-            .withEnv("APP_DB_USER", APP_USER)
-            .withEnv("APP_DB_PASSWORD", APP_PASSWORD)
-            .withEnv("KEYCLOAK_DB_PASSWORD", KEYCLOAK_PASSWORD));
+    private static final PostgreSQLContainer POSTGRES =
+            withInitScripts(new PostgreSQLContainer(ComposeImages.of("postgres"))
+                    .withDatabaseName(OWNER)
+                    .withUsername(OWNER)
+                    .withPassword("owner-test-password")
+                    .withEnv("APP_DB_USER", APP_USER)
+                    .withEnv("APP_DB_PASSWORD", APP_PASSWORD)
+                    .withEnv("KEYCLOAK_DB_PASSWORD", KEYCLOAK_PASSWORD));
 
     private TestDatabase() {}
 

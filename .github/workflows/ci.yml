@@ -63,7 +63,7 @@ jobs:
               - services/api/**
               - infra/postgres/** # the tests run the real Postgres init scripts
               - infra/keycloak/** # and sign in against the real realm files
-              - infra/docker-compose.yml # the image smoke test starts its Postgres
+              - infra/docker-compose.yml # the tests' images, and the image smoke test's Postgres
             ai:
               - *workflow
               - *contracts
