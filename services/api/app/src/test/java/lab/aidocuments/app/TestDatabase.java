@@ -21,6 +21,8 @@ public final class TestDatabase {
     static final String APP_PASSWORD = "app-test-password";
     static final String KEYCLOAK_PASSWORD = "keycloak-test-password";
 
+    // Started once, shared by every test; Testcontainers stops it when the run ends.
+    @SuppressWarnings("resource")
     private static final PostgreSQLContainer POSTGRES =
             withInitScripts(new PostgreSQLContainer(ComposeImages.of("postgres"))
                     .withDatabaseName(OWNER)

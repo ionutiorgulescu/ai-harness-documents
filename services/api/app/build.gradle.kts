@@ -11,7 +11,7 @@ dependencies {
     implementation(libs.spring.boot.starter.webmvc) // HTTP server (Tomcat) + Spring MVC
     implementation(libs.spring.boot.starter.actuator) // /actuator/health
     implementation(libs.spring.boot.starter.validation) // Bean Validation, used on configuration
-    implementation(libs.spring.boot.starter.jdbc) // JdbcClient + connection pool
+    implementation(libs.spring.boot.starter.data.jdbc) // repositories over records (ADR 0026) + connection pool
     implementation(libs.spring.boot.starter.flyway) // migrations, applied at start-up
     implementation(libs.flyway.database.postgresql)
     implementation(libs.spring.boot.starter.security.oauth2.client) // the API signs people in (ADR 0019)

@@ -134,6 +134,17 @@ since `../../case-types` from a top-level folder points at the filesystem root.
 
 _You see:_ the table, and the API refusing an edited version.
 
+**Done (2026-12-15).** Migration V3 adds `case_type_versions`, and takes `UPDATE` and `DELETE` on it
+back from the app's role, so only Postgres's owner could rewrite history. The API reads and adds
+rows through Spring Data JDBC ([0026](../adr/0026-data-access-spring-data-jdbc.md)), with a
+repository that declares only `findAll` and `save`. Core compares the loaded files with the
+recorded ones; at start-up an edited version stops the API and names the next file to use, and a
+removed one stops it too. Two APIs starting together can't record a version twice: the unique
+constraint refuses the second, which then compares again. CI's "Published case types unchanged"
+job fails a pull request that edits, removes or renames a version file on its base
+(`pnpm case-types:published` runs the same check locally). The clock moved out of the security
+configuration, so code without HTTP can read the time too.
+
 ### 3.6 The endpoints
 
 - Contract first: `GET /case-types` (each case type's latest version, summarised) and

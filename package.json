@@ -30,6 +30,7 @@
     "web:types": "pnpm --filter @documents/web types",
     "contracts:lint": "redocly lint contracts/api.openapi.yaml contracts/ai-gateway.openapi.yaml",
     "case-types:check": "pnpm --filter @documents/contracts case-types:check",
+    "case-types:published": "pnpm --filter @documents/contracts case-types:published",
     "infra:up": "docker compose --project-directory . -f infra/docker-compose.yml up -d --wait",
     "infra:down": "docker compose --project-directory . -f infra/docker-compose.yml down",
     "infra:reset": "docker compose --project-directory . -f infra/docker-compose.yml down --volumes",

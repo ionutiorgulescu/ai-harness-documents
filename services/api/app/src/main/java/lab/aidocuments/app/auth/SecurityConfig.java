@@ -28,11 +28,6 @@ import tools.jackson.databind.json.JsonMapper;
 class SecurityConfig {
 
     @Bean
-    Clock clock() {
-        return Clock.systemUTC();
-    }
-
-    @Bean
     OidcSessionRegistry oidcSessionRegistry() {
         return new BackChannelLogout.NoSessionList();
     }

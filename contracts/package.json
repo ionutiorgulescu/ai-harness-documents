@@ -6,7 +6,8 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "case-types:check": "node case-types/check.ts"
+    "case-types:check": "node case-types/check.ts",
+    "case-types:published": "node case-types/published-check.ts"
   },
   "devDependencies": {
     "ajv": "8.20.0",

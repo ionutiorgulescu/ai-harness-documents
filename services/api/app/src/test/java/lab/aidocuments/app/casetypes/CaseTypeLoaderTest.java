@@ -44,7 +44,9 @@ class CaseTypeLoaderTest {
 
     @Test
     void the_packed_case_types_load() {
-        var caseTypes = new CaseTypeLoader().load(new CaseTypeProperties("classpath:case-types/", SCHEMA));
+        var caseTypes = new CaseTypeLoader()
+                .load(new CaseTypeProperties("classpath:case-types/", SCHEMA))
+                .caseTypes();
         assertThat(caseTypes.latest("car-sale")).map(CaseType::version).contains(1);
     }
 
@@ -54,7 +56,7 @@ class CaseTypeLoaderTest {
         write("car-sale/2.yaml", caseType("car-sale", 2));
         write("bike-sale/1.yaml", caseType("bike-sale", 1));
 
-        var caseTypes = new CaseTypeLoader().load(properties());
+        var caseTypes = new CaseTypeLoader().load(properties()).caseTypes();
 
         assertThat(caseTypes.all())
                 .extracting(c -> c.id() + "/" + c.version())

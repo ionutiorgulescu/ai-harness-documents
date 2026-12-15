@@ -3,8 +3,11 @@ package lab.aidocuments.app.casetypes;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -12,6 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lab.aidocuments.core.casetypes.CaseType;
 import lab.aidocuments.core.casetypes.CaseTypes;
+import lab.aidocuments.core.casetypes.PublishedVersions;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.core.io.support.ResourcePatternResolver;
@@ -23,21 +27,31 @@ import org.springframework.core.io.support.ResourcePatternResolver;
  */
 public final class CaseTypeLoader {
 
+    /** The case types, and each file's SHA-256 for {@link CaseTypeVersionLedger} to compare. */
+    public record Loaded(CaseTypes caseTypes, List<PublishedVersions.Loaded> versions) {
+        public Loaded {
+            versions = List.copyOf(versions);
+        }
+    }
+
     private static final Pattern PLACE = Pattern.compile("([^/]+)/([1-9][0-9]*)\\.yaml");
 
     private final ResourcePatternResolver resources = new PathMatchingResourcePatternResolver();
 
-    public CaseTypes load(CaseTypeProperties properties) {
-        CaseTypeReader reader = new CaseTypeReader(text(resources.getResource(properties.schema())));
+    public Loaded load(CaseTypeProperties properties) {
+        CaseTypeReader reader = new CaseTypeReader(
+                new String(bytes(resources.getResource(properties.schema())), StandardCharsets.UTF_8));
         String root = properties.location().endsWith("/") ? properties.location() : properties.location() + "/";
 
         List<CaseType> loaded = new ArrayList<>();
+        List<PublishedVersions.Loaded> hashes = new ArrayList<>();
         List<FileProblem> problems = new ArrayList<>();
         Map<String, List<Integer>> versions = new TreeMap<>();
         for (Resource file : files(root)) {
             String relative = relative(root, file);
             String name = "case-types/" + relative;
-            switch (reader.read(name, text(file))) {
+            byte[] bytes = bytes(file);
+            switch (reader.read(name, new String(bytes, StandardCharsets.UTF_8))) {
                 case CaseTypeReader.Result.Invalid invalid -> problems.addAll(invalid.problems());
                 case CaseTypeReader.Result.Read read -> {
                     CaseType caseType = read.caseType();
@@ -52,6 +66,7 @@ public final class CaseTypeLoader {
                         continue;
                     }
                     loaded.add(caseType);
+                    hashes.add(new PublishedVersions.Loaded(caseType.id(), caseType.version(), sha256(bytes)));
                     versions.computeIfAbsent(caseType.id(), id -> new ArrayList<>())
                             .add(caseType.version());
                 }
@@ -73,7 +88,7 @@ public final class CaseTypeLoader {
         if (!problems.isEmpty()) {
             throw new InvalidCaseTypes(problems);
         }
-        return CaseTypes.of(loaded);
+        return new Loaded(CaseTypes.of(loaded), hashes);
     }
 
     private List<Resource> files(String root) {
@@ -96,11 +111,20 @@ public final class CaseTypeLoader {
         }
     }
 
-    private static String text(Resource resource) {
+    private static byte[] bytes(Resource resource) {
         try {
-            return resource.getContentAsString(StandardCharsets.UTF_8);
+            return resource.getContentAsByteArray();
         } catch (IOException e) {
             throw new UncheckedIOException("can't read " + resource.getDescription(), e);
+        }
+    }
+
+    /** Of the file's bytes, as stored: a comment or whitespace change counts as an edit (ADR 0025). */
+    static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("every Java runtime has SHA-256", e);
         }
     }
 }

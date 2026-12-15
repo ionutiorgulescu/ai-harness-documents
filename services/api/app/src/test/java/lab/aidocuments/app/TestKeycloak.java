@@ -51,6 +51,8 @@ public final class TestKeycloak {
     private static KeycloakContainer started() {
         // Lets containers reach this machine's API_PORT as host.testcontainers.internal.
         Testcontainers.exposeHostPorts(API_PORT);
+        // Started once, shared by every test; Testcontainers stops it when the run ends.
+        @SuppressWarnings("resource")
         KeycloakContainer keycloak = new KeycloakContainer(
                         ComposeImages.of("keycloak").asCanonicalNameString())
                 .withRealmImportFiles("/realms/applicants.json", "/realms/admins.json")
