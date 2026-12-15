@@ -1,0 +1,99 @@
+# yaml-language-server: $schema=../../contracts/case-type.schema.json
+#
+# Version 1 of the car sale: its documents and a few form fields, to show the shape. The full
+# list of fields and the rules come in phase 5, as version 2. Published: never edit this file;
+# a change is a new version (ADR 0025).
+#
+# Patterns are written so JavaScript and Java read them the same way (ADR 0024).
+
+id: car-sale
+version: 1
+title: Sell a car
+description: >-
+  For the seller of a car registered in Romania. Send your identity card and the signed sale
+  contract, and tell us about the car; we check that they agree.
+
+documents:
+  - id: id-card
+    title: Your identity card
+    help: The front of your Romanian identity card, as a PDF or a photo.
+    accept: [application/pdf, image/jpeg, image/png]
+    maxSizeMb: 10
+    read:
+      - id: full-name
+        label: Full name
+        type: text
+        maxLength: 100
+      - id: cnp
+        label: Personal numeric code (CNP)
+        type: text
+        pattern: '^[1-9][0-9]{12}$'
+      - id: series
+        label: Series
+        type: text
+        pattern: '^[A-Z]{2}$'
+      - id: number
+        label: Number
+        type: text
+        pattern: '^[0-9]{6}$'
+      - id: valid-until
+        label: Valid until
+        type: date
+        min: today
+
+  - id: sale-contract
+    title: Sale contract
+    help: >-
+      The signed contract for the sale of the car (form ITL 054), all pages in one PDF.
+    accept: [application/pdf]
+    maxSizeMb: 10
+    read:
+      - id: seller-name
+        label: Seller's full name
+        type: text
+        maxLength: 100
+      - id: seller-cnp
+        label: Seller's CNP
+        type: text
+        pattern: '^[1-9][0-9]{12}$'
+      - id: buyer-name
+        label: Buyer's full name
+        type: text
+        maxLength: 100
+      - id: vin
+        label: Vehicle identification number (VIN)
+        type: text
+        pattern: '^[A-HJ-NPR-Z0-9]{17}$'
+      - id: price
+        label: Price
+        type: number
+        integer: true
+        min: 1
+        unit: RON
+      - id: signed-on
+        label: Date signed
+        type: date
+        max: today
+
+form:
+  - id: vin
+    label: Vehicle identification number (VIN)
+    help: 17 letters and digits, on the car's registration certificate. It never has I, O or Q.
+    type: text
+    pattern: '^[A-HJ-NPR-Z0-9]{17}$'
+  - id: plate
+    label: Registration plate
+    help: As on the plate, for example CJ 07 XYZ.
+    type: text
+    pattern: '^[A-Z]{1,2}[ -]?[0-9]{2,3}[ -]?[A-Z]{3}$'
+  - id: sold-on
+    label: Date of sale
+    type: date
+    max: today
+  - id: price
+    label: Price
+    help: The price written in the contract.
+    type: number
+    integer: true
+    min: 1
+    unit: RON

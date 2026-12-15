@@ -95,6 +95,13 @@ fields and checks is phase 5's job, and will be version 2: that's versioning sho
 
 _You see:_ the file, autocompleted and checked in your editor.
 
+**Done (2026-12-15).** Version 1 asks for the seller's identity card (PDF or photo) and the signed
+contract (PDF), reads the names, CNPs, ID series and number, VIN, price and date from them, and
+asks the applicant for the VIN, the plate, the date of sale and the price. The shape came from a
+real contract, read only for its structure: none of its data is in the repo. The tests now also
+check that each file sits at `case-types/<id>/<version>.yaml` and that versions run from 1 without
+gaps; a misplaced copy failed both.
+
 ### 3.4 The API loads case types
 
 - A loader reads every file under `case-types/`, parses YAML 1.2, validates it against the

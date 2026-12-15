@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { check } from './case-types.ts';
 
 const examples = new URL('../examples/case-types/', import.meta.url).pathname;
@@ -36,9 +37,29 @@ describe('invalid examples', () => {
 // validating, whatever is added to the schema later.
 describe('published case types', () => {
   const files = yamlIn(published, true);
-  it.skipIf(files.length > 0)('none published yet', () => undefined);
   it.each(files)('%s is valid', (file) => {
     expect(check(readFileSync(join(published, file), 'utf8'))).toEqual([]);
+  });
+
+  // case-types/<id>/<version>.yaml (ADR 0025): where a file is says what it is.
+  it.each(files)('%s is where its id and version say', (file) => {
+    const data = parse(readFileSync(join(published, file), 'utf8')) as {
+      id: unknown;
+      version: unknown;
+    };
+    expect(file).toBe(join(String(data.id), `${String(data.version)}.yaml`));
+  });
+
+  it("number each case type's versions from 1, without gaps", () => {
+    const versions = new Map<string, number[]>();
+    for (const file of files) {
+      const [id = '', name = ''] = file.split('/');
+      versions.set(id, [...(versions.get(id) ?? []), Number(name.replace(/\.yaml$/, ''))]);
+    }
+    for (const [id, numbers] of versions) {
+      const sorted = numbers.toSorted((a, b) => a - b);
+      expect(sorted, id).toEqual(sorted.map((_, i) => i + 1));
+    }
   });
 });
 
