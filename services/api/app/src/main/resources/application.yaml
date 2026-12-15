@@ -25,10 +25,48 @@ spring:
     password: ${POSTGRES_PASSWORD:documents}
     placeholders:
       appRole: ${APP_DB_USER:documents_app} # the role V1 grants row access to
+  # Sign-in sessions live in Postgres (ADR 0021); the table comes from Flyway (V2), not from
+  # Spring Session itself, so the schema owner creates it and the app role only uses its rows.
+  session:
+    jdbc:
+      initialize-schema: never
 
 server:
   address: ${API_HOST:127.0.0.1}
   port: ${API_PORT:8091}
+  servlet:
+    session:
+      # A session that hasn't signed in yet (the few seconds at Keycloak). Signing in sets the
+      # realm's own idle timeout (documents.auth below).
+      timeout: 10m
+      cookie:
+        name: SESSION
+        http-only: true # JavaScript can't read it (ADR 0019)
+        same-site: lax # not sent on requests other sites start, except following a link
+        secure: ${COOKIE_SECURE:false} # true wherever the app is served over HTTPS
+
+# Signing in with Keycloak (ADR 0019, 0020, 0021).
+documents:
+  auth:
+    keycloak-url: ${KEYCLOAK_URL:http://127.0.0.1:8180} # as browsers reach it; also the token issuer
+    keycloak-backchannel-url: ${KEYCLOAK_BACKCHANNEL_URL:${KEYCLOAK_URL:http://127.0.0.1:8180}} # as this API reaches it
+    public-url: ${API_PUBLIC_URL:http://127.0.0.1:5174/api} # where browsers reach this API (through the web app)
+    web-origin: ${WEB_ORIGIN:http://127.0.0.1:5174}
+    client-id: documents-api
+    # Encrypts the sessions stored in Postgres. The default is public, for local development
+    # only: anywhere else, set SESSION_ENCRYPTION_KEY to `openssl rand -base64 32`. A new key
+    # signs everyone out.
+    session-key: ${SESSION_ENCRYPTION_KEY:htNT+jbRQCwb8+5VvXnVP8Rm6tr1dVuFqj5sAQuMjWw=}
+    applicants:
+      client-secret: ${KEYCLOAK_APPLICANTS_CLIENT_SECRET:applicants-local-secret}
+      idle-timeout: 30m
+      max-lifetime: 10h
+      landing-path: /applications
+    admins:
+      client-secret: ${KEYCLOAK_ADMINS_CLIENT_SECRET:admins-local-secret}
+      idle-timeout: 15m
+      max-lifetime: 8h
+      landing-path: /admin
 
 management:
   endpoints:

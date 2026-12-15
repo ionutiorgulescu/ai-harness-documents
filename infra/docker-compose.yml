@@ -12,9 +12,13 @@
 
 name: harness-documents
 
+# Images are pinned by tag and digest: Docker uses the digest (the exact content, even if the tag
+# is moved later), the tag is for people. Dependabot updates both. The Java tests start the same
+# images, read from this file.
+
 services:
   postgres:
-    image: postgres:18.7-alpine
+    image: postgres:18.7-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-documents}
@@ -45,7 +49,7 @@ services:
       retries: 10
 
   localstack:
-    image: localstack/localstack:2026.11.3
+    image: localstack/localstack:2026.11.3@sha256:e6b9e018ef4198d00bb9e49cdf53a9caa407fd9d0a584bb7bc54fb73a8d21698
     restart: unless-stopped
     environment:
       SERVICES: s3,sqs,kms
@@ -77,19 +81,45 @@ services:
       retries: 24
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406
     restart: unless-stopped
     # Development mode: plain HTTP, no hostname checks. Storage is the Postgres database below.
-    command: [start-dev]
+    # --import-realm loads infra/keycloak/realms/*.json, but only realms that don't exist yet:
+    # after changing a file, `pnpm infra:reset` (ADR 0020).
+    command: [start-dev, --import-realm]
+    volumes:
+      - ./infra/keycloak/realms:/opt/keycloak/data/import:ro
     environment:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak}
       KC_HEALTH_ENABLED: 'true'
-      # The first admin of Keycloak's own master realm (not an app admin; those come in phase 2).
+      # The address browsers use. Links in emails and the token issuer are always built from it,
+      # not from whichever address a request happened to use (e.g. localhost:8080 inside the
+      # container). Services in Compose may still call keycloak:8080 directly (backchannel).
+      KC_HOSTNAME: http://127.0.0.1:${KEYCLOAK_PORT:-8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: 'true'
+      # The first admin of Keycloak's own master realm (not an app admin: those are in the admins realm).
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # Filled into the realm files' ${...} placeholders at import, so no secret is in the files.
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://127.0.0.1:5174}
+      # Where Keycloak tells the API that a session ended (back-channel logout, ADR 0021): the API
+      # on the host, as seen from this container. On Linux the API must then listen on an
+      # address containers reach (API_HOST), not only 127.0.0.1.
+      API_BACKCHANNEL_URL: ${API_BACKCHANNEL_URL:-http://host.docker.internal:8091}
+      KEYCLOAK_APPLICANTS_CLIENT_SECRET: ${KEYCLOAK_APPLICANTS_CLIENT_SECRET:-applicants-local-secret}
+      KEYCLOAK_ADMINS_CLIENT_SECRET: ${KEYCLOAK_ADMINS_CLIENT_SECRET:-admins-local-secret}
+      KEYCLOAK_TEST_APPLICANT_PASSWORD: ${KEYCLOAK_TEST_APPLICANT_PASSWORD:-applicant-local-password}
+      KEYCLOAK_TEST_ADMIN_PASSWORD: ${KEYCLOAK_TEST_ADMIN_PASSWORD:-admin-local-password}
+      # Brevo's SMTP relay, for the applicants' verification emails (ADR 0020). The login and key
+      # have no defaults: without them registration can't send its email.
+      BREVO_SMTP_LOGIN: ${BREVO_SMTP_LOGIN:-}
+      BREVO_SMTP_KEY: ${BREVO_SMTP_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-no-reply@example.test} # Keycloak refuses to start with an empty sender
+    extra_hosts:
+      - host.docker.internal:host-gateway # built in on Docker Desktop; Linux needs it spelled out
     ports:
       - 127.0.0.1:${KEYCLOAK_PORT:-8180}:8080
     depends_on:

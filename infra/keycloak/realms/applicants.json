@@ -1,0 +1,79 @@
+{
+  "realm": "applicants",
+  "displayName": "Document checks",
+  "enabled": true,
+  "sslRequired": "external",
+
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "verifyEmail": true,
+  "resetPasswordAllowed": true,
+  "rememberMe": false,
+
+  "passwordPolicy": "length(15) and maxLength(128) and notUsername and notEmail",
+
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "accessTokenLifespan": 300,
+
+  "smtpServer": {
+    "host": "smtp-relay.brevo.com",
+    "port": "587",
+    "starttls": "true",
+    "ssl": "false",
+    "auth": "true",
+    "user": "${BREVO_SMTP_LOGIN}",
+    "password": "${BREVO_SMTP_KEY}",
+    "from": "${EMAIL_FROM}",
+    "fromDisplayName": "Document checks"
+  },
+
+  "clients": [
+    {
+      "clientId": "documents-api",
+      "name": "Document checks API",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KEYCLOAK_APPLICANTS_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["${WEB_ORIGIN}/api/login/oauth2/code/applicants"],
+      "webOrigins": [],
+      "frontchannelLogout": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${WEB_ORIGIN}/*",
+        "backchannel.logout.url": "${API_BACKCHANNEL_URL}/logout/connect/back-channel/applicants",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "false"
+      }
+    }
+  ],
+
+  "users": [
+    {
+      "username": "applicant@example.test",
+      "email": "applicant@example.test",
+      "emailVerified": true,
+      "firstName": "Ana",
+      "lastName": "Test",
+      "enabled": true,
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_TEST_APPLICANT_PASSWORD}", "temporary": false }
+      ]
+    }
+  ]
+}

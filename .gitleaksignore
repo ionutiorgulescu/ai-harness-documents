@@ -1,0 +1,10 @@
+# Findings checked by hand and known to be harmless. One line per finding:
+# commit:file:rule:line, as gitleaks reports it.
+
+# An unsigned test token ({"alg":"none"}.{"sub":"anyone"}.) that SignInTest sends to check that a
+# forged logout token is refused. The test now builds it at run time instead.
+98fd226a236a8907ee08d5ab2ee10b34f57fdbd6:services/api/app/src/test/java/lab/aidocuments/app/SignInTest.java:jwt:274
+
+# The session key's local development default, public on purpose: application.yaml has the same
+# value as its default, and says to set a new one anywhere else (ADR 0021).
+b8117261a1d7e3cf377a282324193a2f8dd12a3b:.env.example:generic-api-key:41

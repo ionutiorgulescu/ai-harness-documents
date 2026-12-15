@@ -14,9 +14,13 @@ dependencies {
     implementation(libs.spring.boot.starter.jdbc) // JdbcClient + connection pool
     implementation(libs.spring.boot.starter.flyway) // migrations, applied at start-up
     implementation(libs.flyway.database.postgresql)
+    implementation(libs.spring.boot.starter.security.oauth2.client) // the API signs people in (ADR 0019)
+    implementation(libs.spring.boot.starter.session.jdbc) // sessions in Postgres
     runtimeOnly(libs.postgresql)
 
     testImplementation(libs.spring.boot.starter.test)
+    testImplementation(libs.spring.boot.starter.security.test)
+    testImplementation(libs.testcontainers.keycloak)
     testImplementation(libs.archunit)
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.junit.jupiter)
@@ -33,4 +37,8 @@ tasks.withType<Test>().configureEach {
 // The API contract is on the test classpath, so ApiContract can check real responses against it.
 tasks.processTestResources {
     from(rootDir.resolve("../../contracts/api.openapi.yaml")) { into("contracts") }
+    // The same realm files as infra/docker-compose.yml, for the Keycloak the tests start.
+    from(rootDir.resolve("../../infra/keycloak/realms")) { into("realms") }
+    // The tests start the images pinned there, so the two can't drift apart.
+    from(rootDir.resolve("../../infra/docker-compose.yml")) { into("infra") }
 }

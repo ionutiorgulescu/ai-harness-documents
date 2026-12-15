@@ -5,7 +5,17 @@ info:
   summary: The Java service's public API, used by the web app.
   description: |
     Applicants submit applications and follow them; admins review the ones the agent sends
-    them. In the walking skeleton (phase 1) only the health check exists.
+    them. So far: the health check, and signing in and out (phase 2).
+
+    **Signing in (ADR 0019).** The API is the web app's backend-for-frontend: it does the
+    OpenID Connect sign-in with Keycloak and keeps every token itself. The browser only holds
+    the `SESSION` cookie (HttpOnly). Each person signs in to one realm, `applicants` or
+    `admins`, and a session belongs to one realm at a time: signing in to the other realm
+    replaces it. Applicant endpoints refuse admin sessions and the other way round.
+
+    **CSRF.** Every request that changes something (POST, PUT, PATCH, DELETE) must send the
+    value of the `XSRF-TOKEN` cookie in the `X-XSRF-TOKEN` header; without it the answer is
+    `403`.
 
     This file is the source of truth for the API (ADR 0017). Rules:
 
@@ -25,18 +35,24 @@ servers:
   - url: http://127.0.0.1:8091
     description: Local development
 
-# No authentication yet: login with Keycloak comes in phase 2.
-security: []
+# Signed-in requests carry the session cookie; operations that don't need it say `security: []`.
+security:
+  - session: []
 
 tags:
   - name: health
     description: Whether the service and its database are up
+  - name: session
+    description: Signing in and out, and who is signed in
+  - name: areas
+    description: Placeholders for the applicant and admin areas, until their features arrive
 
 paths:
   /actuator/health:
     get:
       operationId: health
       tags: [health]
+      security: []
       summary: Health, including the database
       description: |
         UP when the service can serve requests and reach Postgres. Details of each check are
@@ -61,8 +77,278 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
 
+  /oauth2/authorization/{realm}:
+    get:
+      operationId: signIn
+      tags: [session]
+      security: []
+      summary: Start signing in to a realm
+      description: |
+        Opened by the browser itself (a link or `window.location`), not by `fetch`: it
+        redirects to the realm's Keycloak sign-in page, where applicants can also register.
+        Keycloak then sends the browser to `/login/oauth2/code/{realm}`.
+      parameters:
+        - $ref: '#/components/parameters/Realm'
+        - name: register
+          in: query
+          required: false
+          allowEmptyValue: true
+          description: |
+            Applicants only: open Keycloak's registration form instead of the sign-in form
+            (OpenID Connect `prompt=create`). Present or absent; its value is ignored. The admins
+            realm has no registration, so there it changes nothing.
+          schema:
+            type: boolean
+      responses:
+        '302':
+          description: Redirect to Keycloak's sign-in page.
+          headers:
+            Location:
+              description: The realm's sign-in page, with this request's state and PKCE challenge.
+              schema:
+                type: string
+                format: uri
+
+  /login/oauth2/code/{realm}:
+    get:
+      operationId: signInCallback
+      tags: [session]
+      security: []
+      summary: Where Keycloak returns the browser after signing in
+      description: |
+        Exchanges the one-time code for tokens (server to server), starts a new session for
+        the realm and redirects into the web app: `/applications` for applicants, `/admin` for
+        admins. Only Keycloak sends browsers here.
+      parameters:
+        - $ref: '#/components/parameters/Realm'
+        - name: code
+          in: query
+          required: false
+          description: The one-time authorization code.
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          description: The state sent when signing in started; it must match.
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Signed in, or not (a failed sign-in goes back to the web app too).
+          headers:
+            Location:
+              description: The web app page to continue on.
+              schema:
+                type: string
+                format: uri
+
+  /me:
+    get:
+      operationId: me
+      tags: [session]
+      summary: Who is signed in, and to which realm
+      description: The web app asks this to decide what to show; it never reads a token itself.
+      responses:
+        '200':
+          description: The signed-in person.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+
+  /logout:
+    post:
+      operationId: signOut
+      tags: [session]
+      summary: Sign out
+      description: |
+        Ends the session here and returns the address of Keycloak's sign-out page, which ends
+        the Keycloak session too; the web app opens it (a `fetch` can't follow a redirect to
+        another site). Keycloak then sends the browser back to the web app. Without a session,
+        the address is simply the web app's home page.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Signed out here; open `signOutUrl` to finish.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignOut'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /logout/connect/back-channel/{realm}:
+    post:
+      operationId: backChannelLogout
+      tags: [session]
+      security: []
+      summary: Keycloak ended a session (OpenID Connect back-channel logout)
+      description: |
+        Called by Keycloak, not by browsers, when one of its sessions ends: signed out there, or
+        ended by an admin. The body carries a logout token signed by the realm; once its
+        signature, issuer and audience check out, the API session that came from that Keycloak
+        session ends too. No CSRF token: the signed logout token is the proof.
+      parameters:
+        - $ref: '#/components/parameters/Realm'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [logout_token]
+              properties:
+                logout_token:
+                  type: string
+                  description: A JWT signed by the realm, with the `sid` of the Keycloak session.
+      responses:
+        '200':
+          description: The matching sessions, if any, have ended.
+        '400':
+          description: The logout token is missing or doesn't check out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuth2Error'
+
+  /applicant/ping:
+    get:
+      operationId: applicantPing
+      tags: [areas]
+      summary: Placeholder for the applicant area
+      description: Answers only for a session from the `applicants` realm.
+      responses:
+        '204':
+          description: The session may use the applicant area.
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/ping:
+    get:
+      operationId: adminPing
+      tags: [areas]
+      summary: Placeholder for the admin area
+      description: Answers only for a session from the `admins` realm.
+      responses:
+        '204':
+          description: The session may use the admin area.
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
 components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: SESSION
+      description: The HttpOnly session cookie set when signing in.
+
+  parameters:
+    Realm:
+      name: realm
+      in: path
+      required: true
+      description: The Keycloak realm to sign in to.
+      schema:
+        $ref: '#/components/schemas/Realm'
+    Csrf:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      description: The value of the `XSRF-TOKEN` cookie.
+      schema:
+        type: string
+
+  responses:
+    NotSignedIn:
+      description: No session, or it expired.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Signed in, but not allowed (the other realm), or the CSRF token is missing.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
   schemas:
+    Realm:
+      type: string
+      enum: [applicants, admins]
+
+    Me:
+      type: object
+      required: [realm, name, email]
+      properties:
+        realm:
+          $ref: '#/components/schemas/Realm'
+        name:
+          description: The full name from the Keycloak account.
+          type: string
+        email:
+          type: string
+          format: email
+      examples:
+        - realm: applicants
+          name: Ana Test
+          email: applicant@example.test
+
+    SignOut:
+      type: object
+      required: [signOutUrl]
+      properties:
+        signOutUrl:
+          description: Open this in the browser to finish signing out.
+          type: string
+          format: uri
+      examples:
+        - signOutUrl: http://127.0.0.1:5174/
+
+    OAuth2Error:
+      type: object
+      description: An OAuth 2.0 error (RFC 6749, section 5.2), as Keycloak expects back.
+      required: [error]
+      properties:
+        error:
+          type: string
+          examples: [invalid_request]
+        error_description:
+          type: string
+        error_uri:
+          type: string
+
+    Problem:
+      description: An RFC 9457 problem.
+      type: object
+      required: [title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+      examples:
+        - title: Unauthorized
+          status: 401
+          detail: Sign in first.
+
     Health:
       type: object
       required: [status]

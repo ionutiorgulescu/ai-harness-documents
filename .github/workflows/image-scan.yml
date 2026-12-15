@@ -1,0 +1,103 @@
+name: Image scan
+
+# Every image the project runs, scanned for known vulnerabilities (ADR 0023). Findings go to the
+# repository's Security tab and never fail this workflow: third-party images can only be fixed by
+# a new release, and our own images already fail CI on fixable HIGH and CRITICAL findings
+# (ci.yml). The weekly run finds new advisories even when nothing in the repo changes.
+
+on:
+  schedule:
+    - cron: '17 5 * * 1' # Mondays, 05:17 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - infra/docker-compose.yml
+      - services/api/Dockerfile
+      - services/ai/Dockerfile
+      - .github/workflows/image-scan.yml
+  pull_request:
+    paths:
+      - infra/docker-compose.yml
+      - services/api/Dockerfile
+      - services/ai/Dockerfile
+      - .github/workflows/image-scan.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  third-party:
+    name: Third-party image — ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # uploads the findings to the Security tab
+    strategy:
+      fail-fast: false
+      matrix:
+        # The services of infra/docker-compose.yml; a new one is added here too.
+        service: [postgres, localstack, keycloak]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The image exactly as pinned in the Compose file (tag and digest).
+      - name: Read the image from the Compose file
+        id: image
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          ref=$(docker compose --project-directory . -f infra/docker-compose.yml config --format json \
+            | jq -r --arg s "$SERVICE" '.services[$s].image')
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.image.outputs.ref }}
+          version: v0.70.0
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: sarif
+          output: trivy.sarif
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: trivy.sarif
+          category: image-${{ matrix.service }}
+
+  own:
+    name: Our image — ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [api, ai]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          IMAGE: ${{ matrix.image }}
+        run: docker build -t "$IMAGE:scan" "services/$IMAGE"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ matrix.image }}:scan
+          version: v0.70.0
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: sarif
+          output: trivy.sarif
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: trivy.sarif
+          category: image-${{ matrix.image }}
