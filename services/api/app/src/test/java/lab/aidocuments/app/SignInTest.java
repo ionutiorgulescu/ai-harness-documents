@@ -289,7 +289,11 @@ class SignInTest {
     @Test
     void a_forged_logout_token_is_refused_and_ends_nothing() {
         Browser browser = signedIn("applicants");
-        String forged = "eyJhbGciOiJub25lIn0.eyJzdWIiOiJhbnlvbmUifQ."; // unsigned
+        // Unsigned ("alg": "none"), built here rather than written out, so it doesn't look like a
+        // real token to the secret scan.
+        Base64.Encoder base64 = Base64.getUrlEncoder().withoutPadding();
+        String forged = base64.encodeToString("{\"alg\":\"none\"}".getBytes(StandardCharsets.UTF_8)) + "."
+                + base64.encodeToString("{\"sub\":\"anyone\"}".getBytes(StandardCharsets.UTF_8)) + ".";
 
         HttpResponse<String> response = ApiContract.check(
                 "POST",
