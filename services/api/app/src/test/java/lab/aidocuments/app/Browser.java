@@ -26,7 +26,6 @@ import java.util.stream.Collectors;
  */
 final class Browser {
 
-    private static final Pattern LOGIN_FORM = Pattern.compile("<form[^>]*id=\"kc-form-login\"[^>]*>");
     private static final Pattern ACTION = Pattern.compile("action=\"([^\"]+)\"");
 
     private final CookieManager cookies = new LocalhostCookies();
@@ -77,9 +76,35 @@ final class Browser {
         HttpResponse<String> start = ApiContract.check("GET", get(api + "/oauth2/authorization/" + realm));
         HttpResponse<String> loginPage = get(location(start));
         assertThat(loginPage.statusCode()).as("Keycloak's sign-in page").isEqualTo(200);
-        HttpResponse<String> afterPassword =
-                postForm(loginFormAction(loginPage.body()), Map.of("username", username, "password", password));
+        HttpResponse<String> afterPassword = withinKeycloak(postForm(
+                formAction(loginPage.body(), "kc-form-login"), Map.of("username", username, "password", password)));
+        if (afterPassword.statusCode() == 200 && afterPassword.body().contains("id=\"kc-totp-settings-form\"")) {
+            afterPassword = setUpAuthenticator(afterPassword); // an admin's first sign-in
+        }
         return location(afterPassword);
+    }
+
+    /**
+     * Follows Keycloak's redirects within Keycloak (to a required action, say), and stops at the
+     * page it shows or at its redirect back to the API.
+     */
+    HttpResponse<String> withinKeycloak(HttpResponse<String> response) {
+        HttpResponse<String> current = response;
+        while (current.statusCode() == 302 && !location(current).startsWith(TestKeycloak.PUBLIC_URL)) {
+            current = get(location(current));
+        }
+        return current;
+    }
+
+    /**
+     * Fills in Keycloak's "set up your authenticator" page as an admin does with their phone, and
+     * returns Keycloak's answer. The secret is in the form, as plain text.
+     */
+    HttpResponse<String> setUpAuthenticator(HttpResponse<String> setupPage) {
+        String secret = hiddenValue(setupPage.body(), "totpSecret");
+        return withinKeycloak(postForm(
+                formAction(setupPage.body(), "kc-totp-settings-form"),
+                Map.of("totp", Totp.code(secret), "totpSecret", secret, "userLabel", "Test phone")));
     }
 
     /** Signs in to a realm, and returns the web app page the API sends the browser to. */
@@ -95,12 +120,22 @@ final class Browser {
         return api + callback.substring(TestKeycloak.PUBLIC_URL.length());
     }
 
-    private static String loginFormAction(String html) {
-        Matcher form = LOGIN_FORM.matcher(html);
-        assertThat(form.find()).as("Keycloak's login form").isTrue();
+    /** Where a form of one of Keycloak's pages posts to. */
+    static String formAction(String html, String formId) {
+        Matcher form = Pattern.compile("<form[^>]*id=\"" + formId + "\"[^>]*>").matcher(html);
+        assertThat(form.find()).as("form #" + formId + " in:\n" + html).isTrue();
         Matcher action = ACTION.matcher(form.group());
         assertThat(action.find()).isTrue();
         return action.group(1).replace("&amp;", "&");
+    }
+
+    static String hiddenValue(String html, String name) {
+        Matcher input =
+                Pattern.compile("<input[^>]*name=\"" + name + "\"[^>]*>").matcher(html);
+        assertThat(input.find()).as("input " + name + " in:\n" + html).isTrue();
+        Matcher value = Pattern.compile("value=\"([^\"]*)\"").matcher(input.group());
+        assertThat(value.find()).isTrue();
+        return value.group(1);
     }
 
     private HttpResponse<String> send(HttpRequest request) {

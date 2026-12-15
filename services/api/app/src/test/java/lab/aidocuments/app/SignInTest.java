@@ -70,7 +70,7 @@ class SignInTest {
         browser.signIn(
                 api(),
                 realm,
-                admin ? TestKeycloak.ADMIN : TestKeycloak.APPLICANT,
+                admin ? TestKeycloak.newAdmin() : TestKeycloak.APPLICANT,
                 admin ? TestKeycloak.ADMIN_PASSWORD : TestKeycloak.APPLICANT_PASSWORD);
         return browser;
     }
@@ -122,7 +122,7 @@ class SignInTest {
     void an_admin_signs_in_lands_on_the_admin_page_and_reaches_only_the_admin_area() {
         Browser browser = new Browser();
 
-        String landing = browser.signIn(api(), "admins", TestKeycloak.ADMIN, TestKeycloak.ADMIN_PASSWORD);
+        String landing = browser.signIn(api(), "admins", TestKeycloak.newAdmin(), TestKeycloak.ADMIN_PASSWORD);
 
         assertThat(landing).isEqualTo(TestKeycloak.WEB_ORIGIN + "/admin");
         assertThat(get(browser, "/me").body()).contains("\"realm\":\"admins\"");
@@ -149,7 +149,7 @@ class SignInTest {
         Browser browser = signedIn("applicants");
         String applicantSession = sessionId(browser);
 
-        browser.signIn(api(), "admins", TestKeycloak.ADMIN, TestKeycloak.ADMIN_PASSWORD);
+        browser.signIn(api(), "admins", TestKeycloak.newAdmin(), TestKeycloak.ADMIN_PASSWORD);
 
         assertThat(get(browser, "/me").body()).contains("\"realm\":\"admins\"");
         assertThat(get(browser, "/applicant/ping").statusCode()).isEqualTo(403);

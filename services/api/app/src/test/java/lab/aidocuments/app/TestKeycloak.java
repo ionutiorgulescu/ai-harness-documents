@@ -4,6 +4,7 @@ import dasniko.testcontainers.keycloak.KeycloakContainer;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.Testcontainers;
 import org.testcontainers.containers.Container.ExecResult;
@@ -64,15 +65,12 @@ public final class TestKeycloak {
                 .withEnv("BREVO_SMTP_KEY", "")
                 .withEnv("EMAIL_FROM", "no-reply@example.test"); // an address, or Keycloak won't start
         keycloak.start();
-        withoutTotpSetup(keycloak);
+        connectAdminCli(keycloak);
         return keycloak;
     }
 
-    /**
-     * The test admin must set up an authenticator app at its first sign-in. These tests are about
-     * sessions and realms, so they sign in with the password alone; the TOTP rule has its own test.
-     */
-    private static void withoutTotpSetup(KeycloakContainer keycloak) {
+    /** Lets the tests manage Keycloak as its administrator would, through its admin CLI. */
+    private static void connectAdminCli(KeycloakContainer keycloak) {
         kcadm(
                 keycloak,
                 "config",
@@ -85,21 +83,6 @@ public final class TestKeycloak {
                 keycloak.getAdminUsername(),
                 "--password",
                 keycloak.getAdminPassword());
-        String id = kcadm(
-                        keycloak,
-                        "get",
-                        "users",
-                        "-r",
-                        "admins",
-                        "-q",
-                        "username=" + ADMIN,
-                        "--fields",
-                        "id",
-                        "--format",
-                        "csv",
-                        "--noquotes")
-                .strip();
-        kcadm(keycloak, "update", "users/" + id, "-r", "admins", "-s", "requiredActions=[]");
     }
 
     private static String kcadm(KeycloakContainer keycloak, String... args) {
@@ -146,6 +129,78 @@ public final class TestKeycloak {
     /** What an admin does in Keycloak's console: Sessions, then Sign out on one session. */
     static void endKeycloakSession(String realm, String sessionId) {
         kcadm(KEYCLOAK, "delete", "sessions/" + sessionId, "-r", realm);
+    }
+
+    /**
+     * A new admin, password {@link #ADMIN_PASSWORD}, who sets up an authenticator at the first
+     * sign-in. A code can't be used twice, so tests that sign an admin in use a fresh one each time.
+     */
+    static String newAdmin() {
+        String username = "admin-" + UUID.randomUUID() + "@example.test";
+        createAdmin(username, ADMIN_PASSWORD, false);
+        return username;
+    }
+
+    /**
+     * Creates an admin the way someone does in Keycloak's console: profile, verified email and a
+     * password. Keycloak adds the realm's default required actions (setting up TOTP) by itself;
+     * {@code withoutRequiredActions} then removes them, like an admin clearing them by mistake.
+     */
+    static void createAdmin(String username, String password, boolean withoutRequiredActions) {
+        kcadm(
+                KEYCLOAK,
+                "create",
+                "users",
+                "-r",
+                "admins",
+                "-s",
+                "username=" + username,
+                "-s",
+                "email=" + username,
+                "-s",
+                "firstName=Test",
+                "-s",
+                "lastName=Admin",
+                "-s",
+                "emailVerified=true",
+                "-s",
+                "enabled=true");
+        kcadm(KEYCLOAK, "set-password", "-r", "admins", "--username", username, "--new-password", password);
+        if (withoutRequiredActions) {
+            kcadm(
+                    KEYCLOAK,
+                    "update",
+                    "users/" + userId("admins", username),
+                    "-r",
+                    "admins",
+                    "-s",
+                    "requiredActions=[]");
+        }
+    }
+
+    /** The ids of a person's stored credentials of one type, e.g. {@code otp}. */
+    static List<String> credentials(String realm, String username, String type) {
+        String csv = kcadm(
+                KEYCLOAK,
+                "get",
+                "users/" + userId(realm, username) + "/credentials",
+                "-r",
+                realm,
+                "--fields",
+                "id,type",
+                "--format",
+                "csv",
+                "--noquotes");
+        return csv.lines()
+                .map(line -> line.strip().split(","))
+                .filter(fields -> fields.length == 2 && fields[1].equals(type))
+                .map(fields -> fields[0])
+                .toList();
+    }
+
+    /** What someone with console access does: Credentials, then Delete on one of them. */
+    static void deleteCredential(String realm, String username, String credentialId) {
+        kcadm(KEYCLOAK, "delete", "users/" + userId(realm, username) + "/credentials/" + credentialId, "-r", realm);
     }
 
     private static String userId(String realm, String username) {
