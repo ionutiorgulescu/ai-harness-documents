@@ -113,6 +113,17 @@ gaps; a misplaced copy failed both.
 
 _You see:_ the API refusing to start on a broken file, and starting on the real one.
 
+**Done (2026-12-15).** SnakeYAML Engine reads the files (events refuse anchors, aliases and tags;
+its node tree gives each problem a line), networknt validates them, and a mapper turns them into
+core's records with the schema's defaults applied. Core checks what a schema can't: unique ids,
+limits that agree (`minLength` over `maxLength`, `min` after `max`), patterns Java compiles, and
+the loader adds file placement and version gaps. Spring Boot reports problems as "APPLICATION
+FAILED TO START" with `file:line path message`, no stack trace. The Java tests run the same sixteen
+example files as the TypeScript check and expect the same wording; breaking the reader's guards on
+purpose failed them. Case types and the schema are packed into the jar; the image build takes them
+as named build contexts, with the build stage laid out like the repository (`/repo/services/api`),
+since `../../case-types` from a top-level folder points at the filesystem root.
+
 ### 3.5 Versions recorded in Postgres
 
 - A migration adds `case_type_versions` (id, version, SHA-256, first loaded).

@@ -1,1 +1,2 @@
 org.springframework.boot.EnvironmentPostProcessor=lab.aidocuments.app.logging.LogFormat
+org.springframework.boot.diagnostics.FailureAnalyzer=lab.aidocuments.app.casetypes.InvalidCaseTypesAnalyzer

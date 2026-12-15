@@ -47,6 +47,10 @@ server:
 
 # Signing in with Keycloak (ADR 0019, 0020, 0021).
 documents:
+  # Case types: the files under case-types/, packed into the jar with their schema (ADR 0024, 0025).
+  case-types:
+    location: ${CASE_TYPES_LOCATION:classpath:case-types/}
+    schema: classpath:contracts/case-type.schema.json
   auth:
     keycloak-url: ${KEYCLOAK_URL:http://127.0.0.1:8180} # as browsers reach it; also the token issuer
     keycloak-backchannel-url: ${KEYCLOAK_BACKCHANNEL_URL:${KEYCLOAK_URL:http://127.0.0.1:8180}} # as this API reaches it

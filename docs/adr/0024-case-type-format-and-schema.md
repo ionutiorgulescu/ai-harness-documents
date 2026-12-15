@@ -65,8 +65,14 @@ the same as for the APIs.
 ## Consequences
 
 - Phase 5 adds the rules to the schema, without breaking version 1.
-- A YAML 1.2 parser and a JSON Schema 2020-12 validator for Java are chosen in step 3.4, under
-  the version policy ([0013](0013-version-policy.md)).
+- The Java API reads case types with **SnakeYAML Engine** (YAML 1.2, the parser under Jackson 3's
+  YAML module) and validates them with **networknt json-schema-validator**, already used to test
+  responses against the API contract. SnakeYAML Engine's node tree keeps line numbers, so the API
+  reports problems as `file:line`, worded as the TypeScript check words them; both run the same
+  example files.
+- Case types and the schema are packed into the API's jar, so an image carries exactly the
+  versions it was built with. The image build takes them as named build contexts
+  (`pnpm api:image`).
 
 ## Revisit when
 

@@ -87,7 +87,14 @@ jobs:
           persist-credentials: false
       - env:
           IMAGE: ${{ matrix.image }}
-        run: docker build -t "$IMAGE:scan" "services/$IMAGE"
+        # The API also takes the case types and their schema, as named build contexts (ADR 0025).
+        run: |
+          if [ "$IMAGE" = api ]; then
+            docker build --build-context case-types=case-types --build-context contracts=contracts \
+              -t "$IMAGE:scan" services/api
+          else
+            docker build -t "$IMAGE:scan" "services/$IMAGE"
+          fi
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ matrix.image }}:scan

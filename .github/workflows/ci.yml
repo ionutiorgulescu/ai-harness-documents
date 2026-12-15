@@ -63,6 +63,7 @@ jobs:
             java:
               - *workflow
               - *contracts
+              - *case-types # loaded by the API at start-up, and packed into its image
               - services/api/**
               - infra/postgres/** # the tests run the real Postgres init scripts
               - infra/keycloak/** # and sign in against the real realm files
@@ -151,7 +152,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build -t api:ci services/api
+      # The case types and their schema come in as named build contexts (ADR 0025).
+      - run: >-
+          docker build --build-context case-types=case-types --build-context contracts=contracts
+          -t api:ci services/api
       # Our own image must have no HIGH or CRITICAL vulnerability that has a fix (ADR 0023).
       # Third-party images are reported, not blocking: image-scan.yml.
       - name: Scan the image for fixable vulnerabilities
