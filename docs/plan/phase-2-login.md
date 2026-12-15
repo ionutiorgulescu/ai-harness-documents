@@ -216,6 +216,19 @@ rather than conditional.
 
 _You see:_ the admin journey in the browser, with your authenticator app.
 
+**Done (2026-12-15).** The check found a real gap. With Keycloak's default sign-in flow, the code
+is conditional: it is asked only from admins who already have an authenticator. An admin whose
+authenticator was deleted (by themselves, through `delete_credential`, or in the console), or
+whose "set up TOTP" action was cleared, signed in with a password alone; two tests showed it. The
+admins realm now has its own flow, `admins browser`, with the password and the code both
+required, and an explicit TOTP policy ([0020](../adr/0020-realm-policies.md)). Five tests in
+`AdminMfaTest` sign in through Keycloak's real pages, with codes generated as an authenticator
+app does; the two failing ones pass. `SignInTest` no longer signs admins in with a password
+alone: each admin sign-in there is a fresh admin who sets up an authenticator, because a code
+can't be used twice. 48 Java tests pass. The local realm got the flow through the admin CLI,
+keeping its accounts. In the browser, with a real authenticator app: the QR code at the first
+sign-in, the admin page, and a code asked again at the next sign-in.
+
 ### 2.7 Checks, CI and docs
 
 - The cross-realm tests and the Keycloak tests run in CI (Testcontainers on GitHub's runners).

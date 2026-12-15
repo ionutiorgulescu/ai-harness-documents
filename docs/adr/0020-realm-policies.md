@@ -37,6 +37,12 @@ Login pages:
 ## Decision
 
 - **Admins: TOTP, required.** Set up at the first sign-in and required at every sign-in after.
+  The admins realm has its own browser flow, `admins browser`, where the password and the code
+  are both **required** (added in step 2.6). Keycloak's default flow asks for a code only from
+  people who already have an authenticator, so an admin whose authenticator was deleted, or
+  whose "set up TOTP" action was cleared, got in with a password alone. With the code required,
+  such an admin must set up a new authenticator first. The TOTP policy is written out: 6 digits,
+  30 seconds, HMAC-SHA1 (what authenticator apps expect), and a code can't be used twice.
 - **Applicants' verification email: Brevo's SMTP relay.** The SMTP key is only in `.env`.
 - **Default login pages** for now.
 
@@ -54,7 +60,12 @@ Login pages:
 
 ## Consequences
 
-- A test checks that the admins realm requires TOTP, so it can't be turned off by accident.
+- Tests sign in through Keycloak's real pages with generated codes (`AdminMfaTest`): a new admin,
+  and the repo's own test admin, must set up an authenticator; every later sign-in needs a code
+  and refuses a wrong one; an admin whose setup was cleared, or whose authenticator was deleted,
+  can't get in with a password alone. The last two failed with Keycloak's default flow.
+- An admin who loses their phone can't sign in until someone removes the old authenticator in
+  the console; at the next sign-in they set up a new one. There are no recovery codes yet.
 - `.env.example` lists the Brevo SMTP settings with an empty key. Brevo's SMTP key (used here)
   is a different credential from its API key (the app's own emails, phase 4).
 
