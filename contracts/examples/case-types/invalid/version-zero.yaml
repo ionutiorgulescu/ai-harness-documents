@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../../case-type.schema.json
+# error: /version must be >= 1
+id: bad
+version: 0
+title: Bad example
+documents:
+  - id: doc
+    title: A document
+    accept: [application/pdf]
+    maxSizeMb: 5
+form: []

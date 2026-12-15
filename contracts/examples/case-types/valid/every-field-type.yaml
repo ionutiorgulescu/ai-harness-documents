@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=../../../case-type.schema.json
+# Every field type, with every limit it allows.
+id: every-field-type
+version: 3
+title: Every field type
+description: |
+  A longer description, over two lines,
+  as YAML's block text allows.
+documents:
+  - id: contract
+    title: A signed contract
+    help: Both pages, in one file.
+    accept: [application/pdf, image/jpeg, image/png]
+    maxSizeMb: 25
+    read:
+      - id: signed-on
+        label: Date signed
+        type: date
+        max: today
+      - id: amount
+        label: Amount
+        type: number
+        min: 0
+        unit: RON
+form:
+  - id: full-name
+    label: Full name
+    help: As on your ID.
+    type: text
+    minLength: 2
+    maxLength: 100
+    pattern: '^[^0-9]+$'
+  - id: notes
+    label: Anything else
+    type: text
+    multiline: true
+    maxLength: 2000
+    required: false
+  - id: sold-on
+    label: Sale date
+    type: date
+    min: '2020-01-01'
+    max: today
+  - id: mileage
+    label: Mileage
+    type: number
+    min: 0
+    max: 2000000
+    integer: true
+    unit: km
+  - id: answer
+    label: An answer
+    type: choice
+    options:
+      # YAML 1.2: no and on are plain strings, not booleans.
+      - { value: no, label: No }
+      - { value: on, label: On }
+  - id: agrees
+    label: I agree
+    type: yes-no
+  - id: contact
+    label: Email
+    type: email

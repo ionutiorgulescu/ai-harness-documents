@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../../case-type.schema.json
+# error: tag !include not allowed
+id: bad
+version: 1
+title: Bad example
+documents:
+  - id: doc
+    title: A document
+    accept: [application/pdf]
+    maxSizeMb: 5
+form: !include fields.yaml

@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../../case-type.schema.json
+# The least a case type needs: one document, and no form fields.
+id: minimal
+version: 1
+title: Minimal example
+documents:
+  - id: id-card
+    title: An identity document
+    accept: [application/pdf]
+    maxSizeMb: 5
+form: []

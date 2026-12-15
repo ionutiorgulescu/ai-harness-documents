@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../../case-type.schema.json
+# error: /form/0 unknown key "maxLenght"
+id: bad
+version: 1
+title: Bad example
+documents:
+  - id: doc
+    title: A document
+    accept: [application/pdf]
+    maxSizeMb: 5
+form:
+  - id: name
+    label: Name
+    type: text
+    maxLenght: 50

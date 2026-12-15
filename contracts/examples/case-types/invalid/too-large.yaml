@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../../case-type.schema.json
+# error: /documents/0/maxSizeMb must be <= 25
+id: bad
+version: 1
+title: Bad example
+documents:
+  - id: doc
+    title: A document
+    accept: [application/pdf]
+    maxSizeMb: 100
+form: []

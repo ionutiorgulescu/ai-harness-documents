@@ -10,7 +10,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "typecheck": "tsc -p apps/web",
+    "typecheck": "tsc -p apps/web && tsc -p contracts",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
@@ -28,6 +28,7 @@
     "web:build": "pnpm --filter @documents/web build",
     "web:types": "pnpm --filter @documents/web types",
     "contracts:lint": "redocly lint contracts/api.openapi.yaml contracts/ai-gateway.openapi.yaml",
+    "case-types:check": "pnpm --filter @documents/contracts case-types:check",
     "infra:up": "docker compose --project-directory . -f infra/docker-compose.yml up -d --wait",
     "infra:down": "docker compose --project-directory . -f infra/docker-compose.yml down",
     "infra:reset": "docker compose --project-directory . -f infra/docker-compose.yml down --volumes",

@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../../case-type.schema.json
+# error: /documents/0/accept/0 must be one of
+id: bad
+version: 1
+title: Bad example
+documents:
+  - id: doc
+    title: A document
+    accept: [application/msword]
+    maxSizeMb: 5
+form: []

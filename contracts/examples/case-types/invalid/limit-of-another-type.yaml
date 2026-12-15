@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../../case-type.schema.json
+# error: /form/0 unknown key "pattern"
+id: bad
+version: 1
+title: Bad example
+documents:
+  - id: doc
+    title: A document
+    accept: [application/pdf]
+    maxSizeMb: 5
+form:
+  - id: when
+    label: When
+    type: date
+    pattern: '^2026'

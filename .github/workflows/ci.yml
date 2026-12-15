@@ -46,9 +46,12 @@ jobs:
               - .github/workflows/ci.yml
             contracts: &contracts
               - contracts/**
+            case-types: &case-types
+              - case-types/** # checked against the schema by the contracts' tests
             typescript:
               - *workflow
               - *contracts
+              - *case-types
               - apps/**
               - package.json
               - pnpm-lock.yaml

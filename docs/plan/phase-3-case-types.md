@@ -79,6 +79,15 @@ at start-up, and a CI check against `main` so an edited version is caught at rev
 
 _You see:_ the schema, and an invalid example failing with a readable message.
 
+**Done (2026-12-15).** Six field types (text, date, number, choice, yes/no, email), each with the
+simple limits a form can check as you type (length, pattern, range, options); anything that needs
+logic is a rule, in phase 5. `contracts/` is now a small workspace package: its tests parse YAML
+1.2 strictly (no anchors, aliases, tags or duplicate keys) and validate with Ajv in strict mode,
+which caught a mistake in the schema itself on the first run. Two valid and fourteen invalid
+examples, each invalid one naming the error it must produce; problems come with the file's line
+and are reported once, not again as the errors they cause. Loosening the schema on purpose made
+three tests fail. `pnpm case-types:check` prints the problems for any file.
+
 ### 3.3 The first case type (`case-types/car-sale/1.yaml`)
 
 The two documents (`id-card`, `sale-contract`) and a few obvious form fields. The full list of

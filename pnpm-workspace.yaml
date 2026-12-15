@@ -1,5 +1,6 @@
 packages:
   - apps/*
+  - contracts
 
 # Dependency install scripts are blocked by default (supply-chain hardening).
 # Each exception is explicit and reviewed.
