@@ -14,6 +14,7 @@ jspecify = "1.0.1"
 spring-boot = "4.2.0"
 archunit = "1.5.1"
 json-schema-validator = "3.0.9"
+testcontainers-keycloak = "4.4.1"
 
 [libraries]
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
@@ -31,6 +32,9 @@ spring-boot-starter-validation = { module = "org.springframework.boot:spring-boo
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
 spring-boot-starter-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdbc" } # JdbcClient + HikariCP pool
 spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
+spring-boot-starter-security-oauth2-client = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-client" } # sign-in with Keycloak (ADR 0019)
+spring-boot-starter-session-jdbc = { module = "org.springframework.boot:spring-boot-starter-session-jdbc" } # sessions in Postgres
+spring-boot-starter-security-test = { module = "org.springframework.boot:spring-boot-starter-security-test" }
 flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 postgresql = { module = "org.postgresql:postgresql" } # the JDBC driver
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
@@ -38,6 +42,7 @@ testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-jun
 jackson-databind = { module = "tools.jackson.core:jackson-databind" } # Jackson 3, version from the BOM
 jackson-dataformat-yaml = { module = "tools.jackson.dataformat:jackson-dataformat-yaml" } # reads the OpenAPI contract in tests
 json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "json-schema-validator" } # checks responses against it
+testcontainers-keycloak = { module = "com.github.dasniko:testcontainers-keycloak", version.ref = "testcontainers-keycloak" } # a real Keycloak in tests
 
 # Checkers that run inside javac (configured in build-logic)
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }

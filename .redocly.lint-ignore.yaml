@@ -1,0 +1,8 @@
+# Exceptions to the contract lint rules (redocly.yaml), each one a single place with its reason.
+# Regenerate with `redocly lint --generate-ignore-file` only after reading every new entry.
+contracts/api.openapi.yaml:
+  # The two steps of signing in (ADR 0019) only ever redirect the browser: a 302 is their
+  # success, and no 2xx answer exists.
+  operation-2xx-response:
+    - '#/paths/~1oauth2~1authorization~1{realm}/get/responses'
+    - '#/paths/~1login~1oauth2~1code~1{realm}/get/responses'
