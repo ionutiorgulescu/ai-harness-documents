@@ -1,6 +1,8 @@
 # Dependabot proposes updates as pull requests, which run CI like any other (ADR 0018).
 # Every ecosystem waits 14 days after a release before proposing it: an automatic update gets a
 # longer wait than a version a person picks by hand (one day, ADR 0013).
+# Images: Dependabot can only date a release on Docker Hub. From another registry (ghcr.io,
+# quay.io) it skips the wait, so every image is pulled from Docker Hub.
 version: 2
 updates:
   # The web app and the root tooling (pnpm workspace).
