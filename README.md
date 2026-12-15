@@ -122,9 +122,9 @@ and `admin@example.test` in the admins realm, which asks for an authenticator ap
 sign-in.
 
 Signing in goes through the API, which keeps the tokens and gives the browser a session cookie
-([0019](docs/adr/0019-backend-for-frontend-login.md)). Until the web app has its sign-in pages,
-open http://127.0.0.1:5174/api/oauth2/authorization/applicants (or `.../admins`), then
-http://127.0.0.1:5174/api/me shows who is signed in.
+([0019](docs/adr/0019-backend-for-frontend-login.md)). Open http://127.0.0.1:5174: applicants
+sign in or register there and land on their applications. Admins sign in at
+http://127.0.0.1:5174/admin, which no public page links to.
 
 Everything listens on `127.0.0.1` only, on ports that don't clash with the usual defaults.
 `pnpm infra:reset` stops the containers and deletes their data; `pnpm infra:up` then starts

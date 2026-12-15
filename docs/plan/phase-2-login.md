@@ -192,6 +192,20 @@ it, and each rule failed its test when loosened on purpose. In the browser pane:
 
 _You see:_ the whole journey in the browser: register, verify, sign in, sign out.
 
+**Done (2026-12-15).** [ADR 0022](../adr/0022-web-routing-and-guards.md): React Router 8 in data
+mode, where each route's loader asks `/me` (cached by TanStack Query for 10 seconds) before the
+page renders. Applicants now land on `/applications`; `/` sends signed-in visitors to their
+area. "Register" opens Keycloak's registration form directly: the API adds OpenID Connect's
+`prompt=create` when asked with `?register`, for applicants only, and a test against the real
+Keycloak shows the form. `/admin` shows a "Sign in as admin" button when signed out and an
+explanation to applicants; nothing redirects to Keycloak on its own. Sign-out sends the CSRF
+header, then opens Keycloak's sign-out page. Thirteen web tests cover each guard (signed out,
+wrong realm, right realm), sign-out, an API that is down and an unknown address; loosening either
+realm check made a test fail. In the browser pane: the registration form opened, the test
+applicant signed in and landed on `/applications` with their name in the header, `/admin`
+explained it was for admins, sign-out went through Keycloak and back home, and the next sign-in
+asked for the password again.
+
 ### 2.6 Admin sign-in with MFA
 
 The test admin signs in, scans the QR code with an authenticator app, and enters the code. A
