@@ -106,6 +106,14 @@ document problem.
 
 _You see:_ the tests, one per rule, failing when the rule is removed.
 
+**Done (2026-12-16).** `core.applications.ApplicationCheck` checks the values and the files
+against a case-type version and returns every problem with where it is, plus the values to store
+(blank text counts as not filled in). Values arrive as `FieldValue` (text, amount, yes/no, or
+anything else), so core needs no JSON. `FileType` judges PDF, JPEG and PNG by their first bytes.
+Text length counts characters, not bytes; a required yes/no means answered, not "yes"; date
+limits of `today` use the applicant's day. 22 tests; each of the 17 rules was disabled in turn
+(in a form Error Prone still compiles) and its test failed.
+
 ### 4.4 Saving it
 
 Migration V4: `applications` (id, the applicant's Keycloak subject, the case-type version row it
