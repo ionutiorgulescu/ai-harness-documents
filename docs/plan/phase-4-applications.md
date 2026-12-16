@@ -124,6 +124,18 @@ ties it together; an applicant reads only their own applications.
 
 _You see:_ an application sent with `curl`, its row in Postgres and its files in the bucket.
 
+**Done (2026-12-16).** [ADR 0029](../adr/0029-aws-sdk-and-localstack-in-tests.md): the AWS SDK v2
+directly, and the API tests run against a real LocalStack (the image Compose pins, the same init
+script), which needs `LOCALSTACK_AUTH_TOKEN` from `.env` or the environment. `POST /applications`
+reads the multipart request, lets core check it (the day for date limits is Bucharest's), puts the
+files in the bucket with their SHA-256, then saves the application, its documents and two outbox
+rows (the message for the agent, the email) in one transaction. The application refers to its
+case-type version by a foreign key, and the app role may not change or delete an application.
+Spring refuses a file over 26 MB with 413 before any case type is looked at. 9 API tests: the file
+in S3 is KMS-encrypted and byte for byte the one sent, every problem is listed and nothing stored,
+another applicant gets 404. A real sign-in needs the test applicant's password, so the try by hand
+is left to the web form (4.6); `curl` shows the routes refuse anyone signed out.
+
 ### 4.5 The outbox relay
 
 A scheduled job takes unsent outbox rows (`FOR UPDATE SKIP LOCKED`, so two API instances never

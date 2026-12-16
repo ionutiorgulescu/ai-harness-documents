@@ -134,6 +134,42 @@ public final class TestKeycloak {
     }
 
     /**
+     * A new applicant with a verified email, password {@link #APPLICANT_PASSWORD}: someone other
+     * than {@link #APPLICANT}, for tests about whose applications are whose.
+     */
+    static String newApplicant() {
+        String username = "applicant-" + UUID.randomUUID() + "@example.test";
+        kcadm(
+                KEYCLOAK,
+                "create",
+                "users",
+                "-r",
+                "applicants",
+                "-s",
+                "username=" + username,
+                "-s",
+                "email=" + username,
+                "-s",
+                "firstName=Other",
+                "-s",
+                "lastName=Applicant",
+                "-s",
+                "emailVerified=true",
+                "-s",
+                "enabled=true");
+        kcadm(
+                KEYCLOAK,
+                "set-password",
+                "-r",
+                "applicants",
+                "--username",
+                username,
+                "--new-password",
+                APPLICANT_PASSWORD);
+        return username;
+    }
+
+    /**
      * A new admin, password {@link #ADMIN_PASSWORD}, who sets up an authenticator at the first
      * sign-in. A code can't be used twice, so tests that sign an admin in use a fresh one each time.
      */

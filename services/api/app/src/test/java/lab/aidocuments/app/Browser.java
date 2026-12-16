@@ -2,6 +2,7 @@ package lab.aidocuments.app;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.CookieManager;
 import java.net.CookiePolicy;
@@ -16,9 +17,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One browser for the tests: its own cookie jar, and redirects followed by hand so each step can
@@ -40,6 +43,58 @@ final class Browser {
 
     HttpResponse<String> post(String url, Map<String, String> headers) {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url)).POST(HttpRequest.BodyPublishers.noBody());
+        headers.forEach(request::header);
+        return send(request.build());
+    }
+
+    /** One part of a multipart body: a field ({@code filename} null) or a file. */
+    static final class Part {
+        private final String name;
+        private final @Nullable String filename;
+        private final String contentType;
+        private final byte[] content;
+
+        Part(String name, @Nullable String filename, String contentType, byte[] content) {
+            this.name = name;
+            this.filename = filename;
+            this.contentType = contentType;
+            this.content = content.clone();
+        }
+
+        String name() {
+            return name;
+        }
+
+        @Nullable String filename() {
+            return filename;
+        }
+
+        String contentType() {
+            return contentType;
+        }
+
+        byte[] content() {
+            return content.clone();
+        }
+    }
+
+    /** A {@code multipart/form-data} POST, as a browser sends a {@code FormData}. */
+    HttpResponse<String> postMultipart(String url, Map<String, String> headers, List<Part> parts) {
+        String boundary = "----test-" + UUID.randomUUID();
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        for (Part part : parts) {
+            String disposition = "form-data; name=\"" + part.name() + "\""
+                    + (part.filename() == null ? "" : "; filename=\"" + part.filename() + "\"");
+            body.writeBytes(("--" + boundary + "\r\nContent-Disposition: " + disposition + "\r\nContent-Type: "
+                            + part.contentType() + "\r\n\r\n")
+                    .getBytes(StandardCharsets.UTF_8));
+            body.writeBytes(part.content());
+            body.writeBytes("\r\n".getBytes(StandardCharsets.UTF_8));
+        }
+        body.writeBytes(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()));
         headers.forEach(request::header);
         return send(request.build());
     }

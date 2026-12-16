@@ -34,3 +34,4 @@ New ADRs copy [`template.md`](template.md); superseded ADRs are kept and marked.
 | [0026](0026-data-access-spring-data-jdbc.md)     | Data access: Spring Data JDBC, with only the methods each table needs                     | Accepted |
 | [0027](0027-uploads-through-the-api.md)          | Uploads: through the API, with the form, in one request                                   | Accepted |
 | [0028](0028-outbox-for-messages-and-emails.md)   | An outbox table sends the queue messages and the emails                                   | Accepted |
+| [0029](0029-aws-sdk-and-localstack-in-tests.md)  | S3 and SQS through the AWS SDK, tested against a real LocalStack                          | Accepted |

@@ -9,7 +9,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.convention.TestBean;
 
 /**
- * The running API with a real database and Keycloak, shared by every test class that extends this:
+ * The running API with a real database, Keycloak and LocalStack, shared by every test class that extends this:
  * one setup means Spring starts one context, on one port. Every response a test reads through
  * {@link #get} is also checked against the contract.
  */
@@ -30,6 +30,7 @@ abstract class ApiTest {
     static void services(DynamicPropertyRegistry registry) {
         TestDatabase.register(registry);
         TestKeycloak.register(registry);
+        TestLocalStack.register(registry);
     }
 
     static Clock clock() {
@@ -42,6 +43,13 @@ abstract class ApiTest {
 
     HttpResponse<String> get(Browser browser, String path) {
         return ApiContract.check("GET", browser.get(api() + path));
+    }
+
+    /** A browser signed in as this applicant. */
+    Browser signedInAsApplicant(String username) {
+        Browser browser = new Browser();
+        browser.signIn(api(), "applicants", username, TestKeycloak.APPLICANT_PASSWORD);
+        return browser;
     }
 
     Browser signedIn(String realm) {

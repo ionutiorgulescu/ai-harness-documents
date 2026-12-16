@@ -18,7 +18,10 @@ dependencies {
     implementation(libs.spring.boot.starter.session.jdbc) // sessions in Postgres
     implementation(libs.snakeyaml.engine) // reads case types as YAML 1.2 (ADR 0024)
     implementation(libs.json.schema.validator) // and checks them against their schema
-    runtimeOnly(libs.postgresql)
+    implementation(platform(libs.aws.sdk.bom))
+    implementation(libs.aws.sdk.s3) // documents in S3, SQS for the agent (ADR 0029)
+    implementation(libs.aws.sdk.sqs)
+    implementation(libs.postgresql) // the JDBC driver; its PGobject carries JSONB values
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.boot.starter.security.test)
@@ -26,6 +29,7 @@ dependencies {
     testImplementation(libs.archunit)
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.junit.jupiter)
+    testImplementation(libs.testcontainers.localstack)
     testImplementation(libs.jackson.dataformat.yaml) // the API contract is YAML
 }
 
@@ -37,10 +41,24 @@ configurations.matching { it.name.startsWith("test") }.configureEach {
     exclude(group = "org.mockito")
 }
 
+// The SDK's async client (Netty) isn't used: S3 and SQS are called from virtual threads with the
+// blocking client.
+configurations.configureEach {
+    exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
+}
+
 // The tests run the same Postgres setup scripts as infra/docker-compose.yml, so the database roles
 // they check are the ones used locally.
 tasks.withType<Test>().configureEach {
     systemProperty("documents.postgres-init", rootDir.resolve("../../infra/postgres/init").normalize().path)
+    systemProperty("documents.localstack-init", rootDir.resolve("../../infra/localstack/ready.d").normalize().path)
+    // LocalStack needs its auth token to start (ADR 0029): from the environment (CI's secret), or
+    // else from the repository's .env, which is where it lives in development. Never logged.
+    val token = System.getenv("LOCALSTACK_AUTH_TOKEN")?.takeIf { it.isNotBlank() }
+        ?: rootDir.resolve("../../.env").takeIf { it.isFile }?.readLines()
+            ?.firstOrNull { it.startsWith("LOCALSTACK_AUTH_TOKEN=") }
+            ?.substringAfter("=")?.substringBefore("#")?.trim()?.takeIf { it.isNotEmpty() }
+    if (token != null) environment("LOCALSTACK_AUTH_TOKEN", token)
 }
 
 // Case types and their schema are packed into the jar, so an image carries exactly the versions it
