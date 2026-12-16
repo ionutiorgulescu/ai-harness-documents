@@ -38,8 +38,10 @@ Option 3:
   mistake is caught at review, before any API starts.
 - Applications (phase 4) refer to a row of that table, so the database itself says which
   versions are in use.
-- New applications use a case type's highest version. Whether a version can be withdrawn without
-  being deleted is decided in step 3.6.
+- New applications use a case type's highest version.
+- A case type can't yet stop taking new applications (decided in step 3.6: nothing needs it
+  yet). When something does, the likely answer keeps the files the record: a new version marked
+  closed, with the earlier versions still loadable for the applications that use them.
 
 ## Why
 

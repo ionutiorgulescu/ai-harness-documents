@@ -8,7 +8,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -17,63 +16,18 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.Session;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.convention.TestBean;
 
 /**
  * Signing in and out against a real Keycloak with the repo's realm files (ADR 0019, 0021). Every
  * API response is also checked against the contract.
  */
-// A fixed port, so Keycloak (started first) knows where to send back-channel logouts.
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
-class SignInTest {
-
-    private static final MutableClock CLOCK = new MutableClock();
-
-    @TestBean
-    @SuppressWarnings("unused") // replaces the app's Clock bean; read through CLOCK
-    private Clock clock;
-
-    @LocalServerPort
-    private int port;
+class SignInTest extends ApiTest {
 
     @Autowired
     private FindByIndexNameSessionRepository<? extends Session> storedSessions;
-
-    @DynamicPropertySource
-    static void services(DynamicPropertyRegistry registry) {
-        TestDatabase.register(registry);
-        TestKeycloak.register(registry);
-    }
-
-    static Clock clock() {
-        return CLOCK;
-    }
-
-    private String api() {
-        return "http://127.0.0.1:" + port;
-    }
-
-    private HttpResponse<String> get(Browser browser, String path) {
-        return ApiContract.check("GET", browser.get(api() + path));
-    }
-
-    private Browser signedIn(String realm) {
-        Browser browser = new Browser();
-        boolean admin = realm.equals("admins");
-        browser.signIn(
-                api(),
-                realm,
-                admin ? TestKeycloak.newAdmin() : TestKeycloak.APPLICANT,
-                admin ? TestKeycloak.ADMIN_PASSWORD : TestKeycloak.APPLICANT_PASSWORD);
-        return browser;
-    }
 
     @Test
     void without_a_session_everything_but_health_is_401() {

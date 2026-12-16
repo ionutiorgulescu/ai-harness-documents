@@ -147,11 +147,25 @@ configuration, so code without HTTP can read the time too.
 
 ### 3.6 The endpoints
 
-- Contract first: `GET /case-types` (each case type's latest version, summarised) and
-  `GET /case-types/{id}/versions/{version}` (one version in full).
-- Signed-in callers only; tested against the contract.
+The web app draws each form from its case type, so a new form is a new YAML file and no React
+change.
+
+- Contract first: `GET /case-types` (the forms one can apply with: id, title, description,
+  latest version) and `GET /case-types/{id}` (one form in full, at its latest version, with the
+  file's defaults filled in so the page never re-applies them).
+- Any signed-in person, applicant or admin: nothing in a case type is secret. Tested against the
+  contract.
+- Not yet: fetching an older version (the admin side needs it to review old applications, phase
+  6), and closing a case type to new applications (ADR 0025).
 
 _You see:_ the JSON from both endpoints.
+
+**Done (2026-12-15).** Both endpoints are in the contract first, with each field type its own
+schema, picked by `type`, so the web app gets a union type. The controller reads the case types
+loaded at start-up and returns them in the files' shape with defaults filled in; a test also
+checks the full response against the case-type file schema, so the two shapes can't drift. The
+API tests now share one base class (`ApiTest`), so the sign-in and case-type tests run against
+one running API.
 
 ### 3.7 The web page
 

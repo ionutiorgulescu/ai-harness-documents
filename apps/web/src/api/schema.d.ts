@@ -172,6 +172,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/case-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The forms one can apply with
+         * @description Each case type at its latest version, in short, by id. A new case type is a new file in
+         *     `case-types/`, so this list grows without code changes (ADR 0024).
+         */
+        get: operations["listCaseTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/case-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One form in full, at its latest version
+         * @description What the web app draws the form from: the documents to upload, the fields read from each,
+         *     and the fields the applicant fills in. Every default from the case-type schema is filled
+         *     in, so the page never needs to know them.
+         */
+        get: operations["getCaseType"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -227,6 +270,136 @@ export interface components {
             detail?: string;
             /** Format: uri-reference */
             instance?: string;
+        };
+        /**
+         * @description A case type's id, as in `case-types/<id>/`.
+         * @example car-sale
+         */
+        CaseTypeId: string;
+        CaseTypeSummaries: components["schemas"]["CaseTypeSummary"][];
+        /**
+         * @example {
+         *       "id": "car-sale",
+         *       "version": 1,
+         *       "title": "Sell a car",
+         *       "description": "For someone selling a car registered in Romania."
+         *     }
+         */
+        CaseTypeSummary: {
+            id: components["schemas"]["CaseTypeId"];
+            /** @description The latest version, the one new applications use. */
+            version: number;
+            title: string;
+            description?: string;
+        };
+        /**
+         * @description One version of a case type, in the shape of its file (`contracts/case-type.schema.json`)
+         *     with every default filled in.
+         */
+        CaseType: {
+            id: components["schemas"]["CaseTypeId"];
+            version: number;
+            title: string;
+            description?: string;
+            documents: components["schemas"]["DocumentType"][];
+            /** @description The fields the applicant fills in. */
+            form: components["schemas"]["Field"][];
+        };
+        DocumentType: {
+            id: string;
+            title: string;
+            help?: string;
+            accept: ("application/pdf" | "image/jpeg" | "image/png")[];
+            maxSizeMb: number;
+            /** @description The fields read from this document. */
+            read: components["schemas"]["Field"][];
+        };
+        /** @description A field; its `type` says which limits it has. */
+        Field: components["schemas"]["TextField"] | components["schemas"]["DateField"] | components["schemas"]["NumberField"] | components["schemas"]["ChoiceField"] | components["schemas"]["YesNoField"] | components["schemas"]["EmailField"];
+        TextField: {
+            id: string;
+            label: string;
+            help?: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "text";
+            required: boolean;
+            minLength?: number;
+            maxLength: number;
+            /** @description A regular expression the whole value must match. */
+            pattern?: string;
+            multiline: boolean;
+        };
+        DateField: {
+            id: string;
+            label: string;
+            help?: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "date";
+            required: boolean;
+            min?: components["schemas"]["DateLimit"];
+            max?: components["schemas"]["DateLimit"];
+        };
+        /** @description A date (`YYYY-MM-DD`), or `today`, the day the value is checked. */
+        DateLimit: string;
+        NumberField: {
+            id: string;
+            label: string;
+            help?: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "number";
+            required: boolean;
+            min?: number;
+            max?: number;
+            /** @description Whole numbers only. */
+            integer: boolean;
+            /** @description Shown next to the value, e.g. `RON`. */
+            unit?: string;
+        };
+        ChoiceField: {
+            id: string;
+            label: string;
+            help?: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "choice";
+            required: boolean;
+            options: {
+                value: string;
+                label: string;
+            }[];
+        };
+        YesNoField: {
+            id: string;
+            label: string;
+            help?: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "yes-no";
+            required: boolean;
+        };
+        EmailField: {
+            id: string;
+            label: string;
+            help?: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "email";
+            required: boolean;
         };
         /**
          * @example {
@@ -485,6 +658,59 @@ export interface operations {
             };
             401: components["responses"]["NotSignedIn"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listCaseTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every case type, sorted by id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseTypeSummaries"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+        };
+    };
+    getCaseType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["CaseTypeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The case type's latest version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseType"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            /** @description No case type has that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
 }
