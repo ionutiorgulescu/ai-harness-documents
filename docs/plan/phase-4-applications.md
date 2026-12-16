@@ -1,0 +1,146 @@
+# Phase 4: submitting an application
+
+Goal: **an applicant sends an application**: the form built from the case type, the documents
+uploaded, the application saved in Postgres, a message on SQS for the agent (phase 7), and a
+"we're processing it" email through Brevo. Nobody processes the message yet.
+
+## Done when
+
+- A signed-in applicant opens a case type, fills in a form drawn from its fields, attaches its
+  documents and sends it, in one go.
+- The API checks everything against the case-type version it was sent under, whatever the
+  browser checked: every field's type and limits, every required document, each file's type
+  (by its first bytes, not its name), size and count. A bad request is refused with every problem
+  listed, field by field.
+- The documents are in the private, encrypted bucket, under keys that carry no personal data;
+  Postgres has the application, its documents and the case-type version it refers to.
+- One message per application reaches the `applications` queue, and one email reaches the
+  applicant's account address, even when SQS or Brevo is down at the time: they go out once both
+  are back.
+- The applicant's area lists their applications (case type, date, "Received"); an applicant sees
+  only their own.
+- `POST /applications`, `GET /applications` and `GET /applications/{id}` are in the contract,
+  tested against it, and reachable by applicants only.
+- CI covers all of it, and the phase pull request is green.
+
+## Agreed for this phase
+
+| Topic       | Decision                                                                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Uploads     | **Through the API.** The browser posts the form and files together (multipart); the API checks them, then streams each file to S3. S3 is never exposed to the browser.          |
+| Consistency | **An outbox table.** The application and an outbox row are written in one transaction; a background relay sends the SQS message and the email, and retries until each succeeds. |
+| Email to    | **The account's email**, the address Keycloak verified at registration. No email field in the form.                                                                             |
+| Sending     | **In one go.** Nothing is stored until the applicant sends; no drafts, so no half-finished applications or orphan files. Drafts can come later.                                 |
+
+Already decided: S3 bucket, KMS key and queues on LocalStack, created by
+`infra/localstack/ready.d/01-resources.sh` ([ADR 0006](../adr/0006-documents-in-s3-on-localstack.md),
+[ADR 0007](../adr/0007-sqs-queue-with-dead-letter-queue.md)); emails through an interface with a
+Brevo implementation, never from inside a transaction
+([ADR 0010](../adr/0010-email-via-brevo.md)); every field treated as real personal data
+([ADR 0012](../adr/0012-personal-data-posture.md)); data access with Spring Data JDBC
+([ADR 0026](../adr/0026-data-access-spring-data-jdbc.md)). The code stays generic: nothing
+outside a case-type file may mention "car" or "CNP".
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    W[Web app: the form] -->|"multipart: fields + files"| A[POST /applications]
+    A -->|"check against the case-type version"| C[core: validation]
+    A -->|stream each file| S3[("S3: documents, SSE-KMS")]
+    A -->|"one transaction"| P[("Postgres: applications, documents, outbox")]
+    R[Outbox relay] -->|poll| P
+    R -->|"application id"| Q[["SQS: applications"]]
+    R -->|"we're processing it"| B[/Brevo/]
+```
+
+Files go to S3 before the transaction: if it then fails, the files are left without an
+application, which is harmless (no row points at them) and cleaned up later; the opposite order
+would leave rows pointing at missing files.
+
+NestJS terms: the endpoint is a controller with `FileFieldsInterceptor` and a validation pipe
+built from the case type; the relay is a `@Cron` job (or a `setInterval` worker) reading an
+outbox table, the pattern `@nestjs/cqrs` users write by hand.
+
+## Steps
+
+Each step ends with something you can run or see. We stop after each one.
+
+### 4.1 Decisions on record
+
+ADRs for the choices above: **uploads through the API** (presigned URLs as the option that lost)
+and **the outbox** (sending after commit as the option that lost), with the email address and
+"in one go" recorded in them. Closes the plan's open questions on consistency and on the
+notification address.
+
+_You see:_ the ADRs and their index rows.
+
+### 4.2 The contract
+
+`POST /applications` (multipart: the case type, its version, the form values and one part per
+document), `GET /applications` (the applicant's own, newest first) and `GET /applications/{id}`.
+Errors as RFC 9457 problems, with one entry per field or document at fault.
+
+_You see:_ the contract, linted, and the web app's regenerated types.
+
+### 4.3 Checking an application, in `core`
+
+One generic check, no Spring: form values against each field's type and limits, documents
+against the case type's list (required, file type by its first bytes, size). Every problem is
+reported at once, as the case-type loader does. Unit tests for each field type and each
+document problem.
+
+_You see:_ the tests, one per rule, failing when the rule is removed.
+
+### 4.4 Saving it
+
+Migration V4: `applications` (id, the applicant's Keycloak subject, the case-type version row it
+refers to, form values, status, when), `application_documents` (document type, S3 key, size,
+SHA-256, content type) and `outbox`. Files streamed to S3 under
+`applications/<application id>/<document id>/<random id>`, never the file's name. The endpoint
+ties it together; an applicant reads only their own applications.
+
+_You see:_ an application sent with `curl`, its row in Postgres and its files in the bucket.
+
+### 4.5 The outbox relay
+
+A scheduled job takes unsent outbox rows (`FOR UPDATE SKIP LOCKED`, so two API instances never
+send one twice), sends the SQS message and the email, and marks them sent; on failure, it waits
+longer each time and tries again. The email goes through an `Emails` interface with a Brevo
+implementation.
+
+_You see:_ the message in the queue (`awslocal sqs receive-message`) and the email in your
+inbox; then the same with LocalStack stopped while sending, and both arriving once it is back.
+
+### 4.6 The web form
+
+The case-type page gets the form: one component per field type, the documents as file inputs
+with their types and size, the same checks as the API before sending, and the API's problems
+shown next to their fields. After sending, the applicant lands on their applications, which now
+lists them.
+
+_You see:_ an application sent from the browser, and the email.
+
+### 4.7 Checks, CI and docs
+
+CI covers the new tests; README (sending an application, the outbox), the private note
+`.local/notes/phase-4.md`; the phase pull request.
+
+_You see:_ the pull request with CI green; then you merge.
+
+## To decide during this phase
+
+These come up as we reach the step; I'll ask, and each answer gets an ADR if it shapes the
+system.
+
+- **S3 and SQS in tests (4.4):** LocalStack in Testcontainers needs the auth token in CI (a
+  repository secret), or the tests use stand-ins; which one, checked against LocalStack's terms
+  for the Hobby plan.
+- **The AWS SDK (4.4):** the AWS SDK for Java v2 directly, or Spring Cloud AWS on top of it;
+  checked against the version policy.
+- **The Brevo API key (4.5):** Keycloak sends through Brevo's SMTP; the app may use its HTTP API,
+  which needs an API key in `.env`, or the same SMTP relay.
+- **Sending twice (4.6):** a double click or a retried request; an idempotency key from the
+  browser, or a check on the server.
+- **LocalStack without persistence:** restarting it empties the bucket while Postgres keeps the
+  rows. Development only; whether the app should say so when a document is missing.

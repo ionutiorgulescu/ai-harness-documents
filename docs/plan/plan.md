@@ -8,8 +8,8 @@ The first process is a **car sale (seller side)**: a Romanian ID document and a 
 contract, both PDFs. The app is not tied to it: every process is a **case type**, so other
 documents and other rules can be added later without changing the code.
 
-Status: phases 1 (the walking skeleton) and 2 (login) done and merged; phase 3 (case types)
-planned. Each phase is detailed and agreed before any code is written.
+Status: phases 1 (the walking skeleton), 2 (login) and 3 (case types) done and merged; phase 4
+(submitting an application) planned. Each phase is detailed and agreed before any code is written.
 
 ## 1. Decisions so far
 
@@ -76,6 +76,7 @@ Decided:
    Detailed in [phase-3-case-types.md](phase-3-case-types.md).
 4. **Submitting an application:** the form built from the case type, uploads to S3, the
    application saved in Postgres, a message on SQS, the "we're processing it" email via Brevo.
+   Detailed in [phase-4-applications.md](phase-4-applications.md).
 5. **Rules for the car sale:** a working session to decide the form fields and the checks for
    the ID card and the contract, written into the car-sale case type.
 6. **Reading the documents:** text and fields pulled out of the PDFs through the gateway (OCR or
@@ -98,7 +99,9 @@ Decided:
 - **Form fields and checks** for the car sale: phase 5.
 - **Format of case-type files:** YAML, against a JSON Schema ([phase 3](phase-3-case-types.md)).
   The format of the rules inside them: phase 5.
-- **Saving to Postgres and sending to SQS consistently** (e.g. an outbox table): phase 4.
-- **Which email address gets notifications** (account or form): phase 4.
+- **Saving to Postgres and sending to SQS consistently:** an outbox table, agreed for
+  [phase 4](phase-4-applications.md); its ADR in step 4.1.
+- **Which email address gets notifications:** the account's, agreed for
+  [phase 4](phase-4-applications.md).
 - ~~**LocalStack Hobby plan** covers S3, SQS and the encryption we need.~~ Checked in phase 1:
   it does, but doesn't enforce access rules, so the API enforces them ([0006](../adr/0006-documents-in-s3-on-localstack.md)).
