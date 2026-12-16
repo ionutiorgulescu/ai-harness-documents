@@ -1,6 +1,7 @@
 package lab.aidocuments.app.aws;
 
 import java.net.URI;
+import java.time.Duration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
@@ -32,7 +33,11 @@ class AwsConfig {
 
     @Bean(destroyMethod = "close")
     SqsClient sqs(AwsProperties aws) {
-        var builder = SqsClient.builder().region(Region.of(aws.region())).credentialsProvider(credentials(aws));
+        var builder = SqsClient.builder()
+                .region(Region.of(aws.region()))
+                .credentialsProvider(credentials(aws))
+                // The outbox relay sends while holding its rows: a slow SQS mustn't hold them long.
+                .overrideConfiguration(config -> config.apiCallTimeout(Duration.ofSeconds(10)));
         URI endpoint = aws.endpoint();
         if (endpoint != null) {
             builder.endpointOverride(endpoint);

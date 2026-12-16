@@ -35,3 +35,4 @@ New ADRs copy [`template.md`](template.md); superseded ADRs are kept and marked.
 | [0027](0027-uploads-through-the-api.md)          | Uploads: through the API, with the form, in one request                                   | Accepted |
 | [0028](0028-outbox-for-messages-and-emails.md)   | An outbox table sends the queue messages and the emails                                   | Accepted |
 | [0029](0029-aws-sdk-and-localstack-in-tests.md)  | S3 and SQS through the AWS SDK, tested against a real LocalStack                          | Accepted |
+| [0030](0030-api-email-over-brevo-smtp.md)        | The API sends email through Brevo's SMTP relay                                            | Accepted |

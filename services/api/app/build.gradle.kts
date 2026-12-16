@@ -16,6 +16,7 @@ dependencies {
     implementation(libs.flyway.database.postgresql)
     implementation(libs.spring.boot.starter.security.oauth2.client) // the API signs people in (ADR 0019)
     implementation(libs.spring.boot.starter.session.jdbc) // sessions in Postgres
+    implementation(libs.spring.boot.starter.mail)
     implementation(libs.snakeyaml.engine) // reads case types as YAML 1.2 (ADR 0024)
     implementation(libs.json.schema.validator) // and checks them against their schema
     implementation(platform(libs.aws.sdk.bom))
@@ -54,12 +55,23 @@ tasks.withType<Test>().configureEach {
     systemProperty("documents.localstack-init", rootDir.resolve("../../infra/localstack/ready.d").normalize().path)
     // LocalStack needs its auth token to start (ADR 0029): from the environment (CI's secret), or
     // else from the repository's .env, which is where it lives in development. Never logged.
-    val token = System.getenv("LOCALSTACK_AUTH_TOKEN")?.takeIf { it.isNotBlank() }
-        ?: rootDir.resolve("../../.env").takeIf { it.isFile }?.readLines()
-            ?.firstOrNull { it.startsWith("LOCALSTACK_AUTH_TOKEN=") }
-            ?.substringAfter("=")?.substringBefore("#")?.trim()?.takeIf { it.isNotEmpty() }
-    if (token != null) environment("LOCALSTACK_AUTH_TOKEN", token)
+    dotEnv("LOCALSTACK_AUTH_TOKEN")?.let { environment("LOCALSTACK_AUTH_TOKEN", it) }
 }
+
+// The API run locally sends real email through Brevo (ADR 0010, 0030), with the SMTP login and key
+// from .env, as Keycloak does. Never logged.
+tasks.named<JavaExec>("bootRun") {
+    listOf("BREVO_SMTP_LOGIN", "BREVO_SMTP_KEY", "EMAIL_FROM").forEach { name ->
+        dotEnv(name)?.let { environment(name, it) }
+    }
+}
+
+/** A value from the environment, or else from the repository's .env; null when neither has it. */
+fun dotEnv(name: String): String? =
+    System.getenv(name)?.takeIf { it.isNotBlank() }
+        ?: rootDir.resolve("../../.env").takeIf { it.isFile }?.readLines()
+            ?.firstOrNull { it.startsWith("$name=") }
+            ?.substringAfter("=")?.substringBefore("#")?.trim()?.takeIf { it.isNotEmpty() }
 
 // Case types and their schema are packed into the jar, so an image carries exactly the versions it
 // was built with (ADR 0025). In the Docker build they arrive as named build contexts.

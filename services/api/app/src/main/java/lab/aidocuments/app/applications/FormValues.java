@@ -2,6 +2,7 @@ package lab.aidocuments.app.applications;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import lab.aidocuments.app.outbox.Jsonb;
 import lab.aidocuments.core.applications.FieldValue;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;

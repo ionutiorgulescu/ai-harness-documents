@@ -1,4 +1,4 @@
-package lab.aidocuments.app.applications;
+package lab.aidocuments.app.outbox;
 
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
@@ -7,7 +7,7 @@ import org.springframework.data.relational.core.mapping.Table;
 
 /** A row of {@code outbox} (V4, ADR 0028): one thing to send, and how sending it has gone. */
 @Table("outbox")
-record OutboxRow(
+public record OutboxRow(
         @Id @Nullable Long id,
         String kind,
         Jsonb payload,
@@ -17,11 +17,11 @@ record OutboxRow(
         @Nullable String lastError,
         @Nullable Instant sentAt) {
 
-    static final String TO_AGENT = "application-to-agent";
-    static final String RECEIVED_EMAIL = "application-received-email";
+    public static final String TO_AGENT = "application-to-agent";
+    public static final String RECEIVED_EMAIL = "application-received-email";
 
     /** A new row, due now. */
-    static OutboxRow due(String kind, Jsonb payload, Instant now) {
+    public static OutboxRow due(String kind, Jsonb payload, Instant now) {
         return new OutboxRow(null, kind, payload, now, now, 0, null, null);
     }
 

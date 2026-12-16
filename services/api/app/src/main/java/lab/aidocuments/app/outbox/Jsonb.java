@@ -1,4 +1,4 @@
-package lab.aidocuments.app.applications;
+package lab.aidocuments.app.outbox;
 
 import java.sql.SQLException;
 import java.util.List;
@@ -16,7 +16,7 @@ import org.springframework.data.jdbc.core.convert.JdbcCustomConversions;
  * converters turn it into Postgres's own {@link PGobject} and back (like a TypeORM column
  * transformer).
  */
-record Jsonb(String json) {
+public record Jsonb(String json) {
 
     @Configuration(proxyBeanMethods = false)
     static class Conversions {

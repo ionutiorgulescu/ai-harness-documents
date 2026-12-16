@@ -146,6 +146,20 @@ implementation.
 _You see:_ the message in the queue (`awslocal sqs receive-message`) and the email in your
 inbox; then the same with LocalStack stopped while sending, and both arriving once it is back.
 
+**Done (2026-12-16).** [ADR 0030](../adr/0030-api-email-over-brevo-smtp.md): the API sends email
+through Brevo's SMTP relay with the login and key Keycloak uses; `bootRun` passes them from `.env`.
+The outbox moved to its own package, since later phases send through it too. The relay runs every
+2 seconds, takes up to 20 due rows with `FOR UPDATE SKIP LOCKED`, and hands each to the sender for
+its kind: the application's id to the `applications` queue, and the "we received your
+application" email, which names the case type and the reference and nothing from the form. A
+failure is recorded on the row and tried again after 10 s, doubling up to 10 minutes. Every test
+context now reads `src/test/resources/config/application.yaml`, which points AWS and email at
+nothing: before that, the test contexts that don't extend `ApiTest` ran the relay against the
+local LocalStack. Tests: the message in LocalStack's queue and the email in the fake, and a failing
+email waiting 10 s, then 20 s, then going. Locally, a queue row reached the queue within the
+2-second poll. To read the queue from inside the container, `awslocal` needs the container's own
+port: `LOCALSTACK_HOST=localhost:4566 awslocal sqs receive-message --queue-url ...`.
+
 ### 4.6 The web form
 
 The case-type page gets the form: one component per field type, the documents as file inputs
@@ -172,8 +186,8 @@ system.
   for the Hobby plan.
 - **The AWS SDK (4.4):** the AWS SDK for Java v2 directly, or Spring Cloud AWS on top of it;
   checked against the version policy.
-- **The Brevo API key (4.5):** Keycloak sends through Brevo's SMTP; the app may use its HTTP API,
-  which needs an API key in `.env`, or the same SMTP relay.
+- **The Brevo API key (4.5):** decided: the same SMTP relay and key Keycloak uses
+  ([ADR 0030](../adr/0030-api-email-over-brevo-smtp.md)).
 - **Sending twice (4.6):** a double click or a retried request; an idempotency key from the
   browser, or a check on the server.
 - **LocalStack without persistence:** restarting it empties the bucket while Postgres keeps the

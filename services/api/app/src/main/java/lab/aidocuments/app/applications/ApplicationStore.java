@@ -1,6 +1,8 @@
 package lab.aidocuments.app.applications;
 
 import java.util.List;
+import lab.aidocuments.app.outbox.OutboxRow;
+import lab.aidocuments.app.outbox.OutboxRows;
 import org.springframework.data.jdbc.core.JdbcAggregateOperations;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;

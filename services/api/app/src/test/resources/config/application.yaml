@@ -1,0 +1,16 @@
+# Every Spring context the tests start reads this on top of the app's application.yaml (Spring Boot
+# lets classpath:/config/ override classpath:/). Tests never reach anything real: nothing listens
+# on port 1, so a context that doesn't point AWS or email at a test container fails instead of
+# sending to the local LocalStack or to Brevo. ApiTest points AWS at TestLocalStack and replaces
+# Emails with RecordingEmails.
+documents:
+  aws:
+    endpoint: http://127.0.0.1:1
+  outbox:
+    scheduled: false # the tests run the relay's passes themselves, so they know when a row is sent
+spring:
+  mail:
+    host: 127.0.0.1
+    port: 1
+    username: ''
+    password: ''

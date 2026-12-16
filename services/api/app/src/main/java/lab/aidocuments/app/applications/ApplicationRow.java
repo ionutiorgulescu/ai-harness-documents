@@ -3,6 +3,7 @@ package lab.aidocuments.app.applications;
 import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
+import lab.aidocuments.app.outbox.Jsonb;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.MappedCollection;
 import org.springframework.data.relational.core.mapping.Table;

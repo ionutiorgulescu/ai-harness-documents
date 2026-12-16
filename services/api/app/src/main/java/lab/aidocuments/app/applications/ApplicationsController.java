@@ -16,6 +16,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import lab.aidocuments.app.outbox.Jsonb;
+import lab.aidocuments.app.outbox.OutboxRow;
 import lab.aidocuments.core.applications.ApplicationCheck;
 import lab.aidocuments.core.applications.ApplicationProblem;
 import lab.aidocuments.core.applications.FileType;

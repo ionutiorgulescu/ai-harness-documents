@@ -2,6 +2,7 @@ package lab.aidocuments.app;
 
 import java.net.http.HttpResponse;
 import java.time.Clock;
+import lab.aidocuments.app.emails.Emails;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -23,6 +24,12 @@ abstract class ApiTest {
     @SuppressWarnings("unused") // replaces the app's Clock bean; read through CLOCK
     private Clock clock;
 
+    static final RecordingEmails EMAILS = new RecordingEmails();
+
+    @TestBean
+    @SuppressWarnings("unused") // replaces Brevo; read through EMAILS
+    private Emails emails;
+
     @LocalServerPort
     private int port;
 
@@ -35,6 +42,10 @@ abstract class ApiTest {
 
     static Clock clock() {
         return CLOCK;
+    }
+
+    static Emails emails() {
+        return EMAILS;
     }
 
     String api() {
