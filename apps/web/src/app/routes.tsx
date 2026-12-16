@@ -1,10 +1,13 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { redirect, type RouteObject } from 'react-router';
+import { redirect, type LoaderFunctionArgs, type RouteObject } from 'react-router';
+import { caseTypeQuery, caseTypesQuery } from '../casetypes/queries';
 import { AdminPage } from '../pages/AdminPage';
 import { ApplicationsPage } from '../pages/ApplicationsPage';
+import { CaseTypePage } from '../pages/CaseTypePage';
 import { ErrorPage } from '../pages/ErrorPage';
 import { HomePage } from '../pages/HomePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
+import { StartApplicationPage } from '../pages/StartApplicationPage';
 import { currentUser, HOME_OF, requireRealm } from '../session/session';
 import { Layout } from './Layout';
 
@@ -14,6 +17,15 @@ import { Layout } from './Layout';
  * request: these guards decide what to show, not what is allowed.
  */
 export function routes(queryClient: QueryClient): RouteObject[] {
+  /** Lets only applicants in, then loads what the page shows, so it never renders half-empty. */
+  function applicantsOnly<T>(load: (args: LoaderFunctionArgs) => Promise<T>) {
+    const guard = requireRealm(queryClient, 'applicants');
+    return async (args: LoaderFunctionArgs): Promise<T | Response> => {
+      const me = await guard();
+      return me instanceof Response ? me : load(args);
+    };
+  }
+
   return [
     {
       element: <Layout />,
@@ -33,6 +45,18 @@ export function routes(queryClient: QueryClient): RouteObject[] {
           path: 'applications',
           element: <ApplicationsPage />,
           loader: requireRealm(queryClient, 'applicants'),
+        },
+        {
+          path: 'applications/new',
+          element: <StartApplicationPage />,
+          loader: applicantsOnly(() => queryClient.query(caseTypesQuery)),
+        },
+        {
+          path: 'applications/new/:caseTypeId',
+          element: <CaseTypePage />,
+          loader: applicantsOnly(({ params }) =>
+            queryClient.query(caseTypeQuery(params.caseTypeId ?? '')),
+          ),
         },
         {
           // Not guarded by redirects: the page itself offers the admin sign-in, or explains that

@@ -63,3 +63,26 @@ function cookie(name: string): string | undefined {
   const pair = document.cookie.split('; ').find((entry) => entry.startsWith(`${name}=`));
   return pair === undefined ? undefined : decodeURIComponent(pair.slice(name.length + 1));
 }
+
+export type CaseTypeSummary = components['schemas']['CaseTypeSummary'];
+export type CaseType = components['schemas']['CaseType'];
+export type DocumentType = components['schemas']['DocumentType'];
+export type Field = components['schemas']['Field'];
+
+/** The kinds of application an applicant can start, each at its latest version. */
+export async function getCaseTypes(): Promise<CaseTypeSummary[]> {
+  const { data, response } = await api.GET('/case-types');
+  if (!data) throw new Error(`GET /case-types answered ${response.status}`);
+  return data;
+}
+
+/**
+ * One kind of application, with its documents and form fields, or `null` when there is no case
+ * type with that id (a 404). Any other failure throws.
+ */
+export async function getCaseType(id: string): Promise<CaseType | null> {
+  const { data, response } = await api.GET('/case-types/{id}', { params: { path: { id } } });
+  if (data) return data;
+  if (response.status === 404) return null;
+  throw new Error(`GET /case-types/${id} answered ${response.status}`);
+}

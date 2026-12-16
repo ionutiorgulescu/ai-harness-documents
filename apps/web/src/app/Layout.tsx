@@ -1,40 +1,38 @@
-import { Anchor, Box, Button, Container, Group, Text } from '@mantine/core';
+import { Anchor, Button, Container, Group, Paper, Text } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, Outlet } from 'react-router';
 import { signOut } from '../api/client';
 import { browser, meQuery } from '../session/session';
+import styles from './Layout.module.css';
 
-/** Every page's frame: the header, with the signed-in name and "Sign out", then the page. */
+/**
+ * Every page's frame, as in ai-harness-lab's console: a header panel with the brand, the
+ * signed-in name and "Sign out", then the page in a panel of its own.
+ */
 export function Layout() {
   // Read from the cache the loaders fill, so the header follows every new answer from /me.
   const { data: me } = useQuery(meQuery);
 
   return (
-    <>
-      <Box
-        component="header"
-        py="sm"
-        style={{ borderBottom: '1px solid var(--mantine-color-gray-3)' }}
-      >
-        <Container size="md">
-          <Group justify="space-between">
-            <Anchor component={Link} to="/" fw={600} c="inherit" underline="never">
-              Document checks
-            </Anchor>
-            {me && (
-              <Group gap="sm">
-                <Text size="sm">{me.name}</Text>
-                <SignOutButton />
-              </Group>
-            )}
-          </Group>
-        </Container>
-      </Box>
-      <Container size="md" py="xl" component="main">
+    <Container size="md" py="md">
+      <Paper component="header" px="lg" py="sm">
+        <Group justify="space-between">
+          <Anchor component={Link} to="/" className={styles.brand} aria-label="Document checks">
+            DOCUMENTS<b>{'//'}</b>CHECK
+          </Anchor>
+          {me && (
+            <Group gap="sm">
+              <Text size="sm">{me.name}</Text>
+              <SignOutButton />
+            </Group>
+          )}
+        </Group>
+      </Paper>
+      <Paper component="main" p="xl" mt="md">
         <Outlet />
-      </Container>
-    </>
+      </Paper>
+    </Container>
   );
 }
 

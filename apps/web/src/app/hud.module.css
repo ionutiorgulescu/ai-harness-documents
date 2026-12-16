@@ -1,0 +1,103 @@
+/*
+ * ai-harness-lab's look on Mantine's components, on white, attached in theme.ts: glass panels
+ * with corner brackets, small-caps monospace labels, outlined buttons, status chips. Colours are
+ * the --hud-* variables from theme.ts.
+ */
+.panel {
+  position: relative;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid var(--hud-line);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(30, 60, 120, 0.06);
+  backdrop-filter: blur(14px);
+}
+
+.panel::before,
+.panel::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--hud-accent);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.panel::before {
+  top: 8px;
+  left: 8px;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: 6px 0 0;
+}
+
+.panel::after {
+  bottom: 8px;
+  right: 8px;
+  border-left: 0;
+  border-top: 0;
+  border-radius: 0 0 6px;
+}
+
+/* Section headings read as the lab's labels: "DOCUMENTS TO UPLOAD". */
+.title[data-order='2'] {
+  font: 500 12px var(--mantine-font-family-monospace);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mantine-color-dimmed);
+}
+
+.button {
+  font-family: var(--mantine-font-family-monospace);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--mantine-color-text);
+  background: rgba(var(--hud-accent-rgb), 0.08);
+  border: 1px solid rgba(var(--hud-accent-rgb), 0.5);
+  border-radius: 8px;
+  transition:
+    background 0.15s,
+    box-shadow 0.15s;
+}
+
+.button:hover:not(:disabled, [data-loading]) {
+  background: rgba(var(--hud-accent-rgb), 0.16);
+  box-shadow: 0 0 14px rgba(var(--hud-accent-rgb), 0.25);
+}
+
+/* The quieter choice next to a main one (Register, Sign out). */
+.button:is([data-variant='light'], [data-variant='default']) {
+  background: transparent;
+  border-color: var(--hud-line-strong);
+}
+
+.badge {
+  font-family: var(--mantine-font-family-monospace);
+  letter-spacing: 0.12em;
+  background: transparent;
+  border: 1px solid var(--hud-line-strong);
+  color: var(--mantine-color-dimmed);
+}
+
+.good {
+  color: var(--hud-good);
+  border-color: rgba(var(--hud-good-rgb), 0.45);
+  box-shadow: 0 0 12px rgba(var(--hud-good-rgb), 0.15);
+}
+
+.bad {
+  color: var(--hud-bad);
+  border-color: rgba(var(--hud-bad-rgb), 0.45);
+  box-shadow: 0 0 12px rgba(var(--hud-bad-rgb), 0.15);
+}
+
+.alert {
+  background: rgba(var(--hud-accent-rgb), 0.06);
+  border: 1px solid rgba(var(--hud-accent-rgb), 0.35);
+  border-radius: 10px;
+}
+
+.alertBad {
+  background: rgba(var(--hud-bad-rgb), 0.06);
+  border-color: rgba(var(--hud-bad-rgb), 0.4);
+}

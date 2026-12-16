@@ -176,6 +176,16 @@ one running API.
 
 _You see:_ the page in the browser.
 
+**Done (2026-12-16).** "Start an application" on the applications page opens `/applications/new`,
+which lists the case types; each links to `/applications/new/<id>`, which shows the documents to
+upload (file types, size, and what is read from each) and the details the applicant gives, each
+described in plain words ("A date, not in the future"). The page draws all of it from the API; one
+function turns each field type into words, and TypeScript fails the build if the contract adds a
+type it doesn't handle. Only applicants get in, and the guard runs before the case types are
+fetched. Each page sets its own tab title. The app also takes ai-harness-lab's look, on white (a
+faint grid, glass panels with corner brackets, monospace labels and buttons), as a Mantine theme in
+`theme.ts` with its styles in `hud.module.css`, so no page was rewritten.
+
 ### 3.8 Checks, CI and docs
 
 - The case-type tests in CI; the Java test JVM allowed native access

@@ -1,0 +1,11 @@
+/* The brand, as the lab's HARNESS//RUN. */
+.brand {
+  font: 600 13px var(--mantine-font-family-monospace);
+  letter-spacing: 0.2em;
+  color: var(--mantine-color-cyan-9);
+  text-decoration: none;
+}
+
+.brand b {
+  color: var(--mantine-color-text);
+}
