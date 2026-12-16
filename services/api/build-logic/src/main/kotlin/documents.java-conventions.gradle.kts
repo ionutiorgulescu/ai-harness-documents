@@ -57,5 +57,9 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    // Testcontainers reaches Docker through JNA, which calls System.load: Java 24+ warns about it
+    // (seen in CI on Linux) and a later Java will refuse unless native access is allowed. Tests
+    // only; the API image has no JNA.
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

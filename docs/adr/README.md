@@ -29,3 +29,6 @@ New ADRs copy [`template.md`](template.md); superseded ADRs are kept and marked.
 | [0021](0021-sessions.md)                         | Sessions: encrypted in Postgres, one realm per browser, ended by the API or Keycloak      | Accepted |
 | [0022](0022-web-routing-and-guards.md)           | Web pages: React Router loaders check the session before a page renders                   | Accepted |
 | [0023](0023-image-scanning-and-patching.md)      | Images: pinned by digest, scanned by Trivy, patched at build                              | Accepted |
+| [0024](0024-case-type-format-and-schema.md)      | Case types: YAML files, checked against a JSON Schema contract                            | Accepted |
+| [0025](0025-case-type-versions.md)               | Case-type versions: one immutable file each, recorded in Postgres                         | Accepted |
+| [0026](0026-data-access-spring-data-jdbc.md)     | Data access: Spring Data JDBC, with only the methods each table needs                     | Accepted |

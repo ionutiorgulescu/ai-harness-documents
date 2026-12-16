@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../../case-type.schema.json
+# error: /documents must NOT have fewer than 1 items
+id: bad
+version: 1
+title: Bad example
+documents: []
+form: []

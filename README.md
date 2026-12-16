@@ -52,17 +52,40 @@ Why each part is there, and what was traded off: [architecture decisions](docs/a
 
 ## Status
 
-**Phase 2 of 11, login.** People can sign in; nothing can be submitted yet:
+**Phase 3 of 11, case types.** Each process is now a versioned file; nothing can be submitted
+yet:
 
-- Applicants register (with a real verification email), sign in and sign out from the web app.
-- Admins sign in with a password and an authenticator-app code, every time.
-- The browser holds only an HttpOnly session cookie; tokens stay in the API, and sessions are
-  stored encrypted in Postgres. Each realm reaches only its own pages and endpoints.
-- Every image is pinned by digest and scanned for known vulnerabilities.
+- The car sale is `case-types/car-sale/1.yaml`: its documents, what is read from each, and the
+  form fields, checked against a JSON Schema.
+- The API loads every case type at start-up and refuses to start, listing every problem, if one
+  is broken, or if a published version was edited or removed.
+- Signed-in people read them through `GET /case-types` and `GET /case-types/{id}`; the web app's
+  "Start an application" page is drawn from them, not written by hand.
 
-Phase 1 built the walking skeleton: every service starts with one command and reports its
-health. Next: case types as versioned files (phase 3). The full list is in the
-[plan](docs/plan/plan.md).
+Phase 2 added login: applicants register and sign in, admins need an authenticator code every
+time, and the browser holds only a session cookie. Next: applications and uploads (phase 4). The
+full list is in the [plan](docs/plan/plan.md).
+
+## Case types
+
+A case type is a YAML file under `case-types/<id>/`, one file per version
+([ADR 0024](docs/adr/0024-case-type-format-and-schema.md)). Its shape is
+[`contracts/case-type.schema.json`](contracts/case-type.schema.json); editors that read the
+`yaml-language-server` line at the top of each file check it as you type.
+
+A published version never changes, because applications refer to it
+([ADR 0025](docs/adr/0025-case-type-versions.md)). To change a case type, add its next version:
+
+1. Copy `case-types/<id>/<n>.yaml` to `case-types/<id>/<n+1>.yaml`, set `version: <n+1>`, and
+   make the change there.
+2. Run `pnpm case-types:check`, which checks each file against the schema and gives the line of
+   each problem. `pnpm test`, and the API at start-up, also check that the file is where its `id`
+   and `version` say, and that versions run from 1 without gaps.
+3. Restart the API: it records the new version, and new applications use it.
+
+Editing or deleting a published file fails twice: in CI (the "Published case types unchanged"
+job), and at start-up, where the API compares each file with the SHA-256 it recorded in Postgres
+the first time it loaded it.
 
 ## How it's checked
 
@@ -72,6 +95,7 @@ health. Next: case types as versioned files (phase 3). The full list is in the
 | Java API                 | Spotless, Error Prone, NullAway, `-Werror`, ArchUnit, JUnit with Testcontainers Postgres and Keycloak          |
 | Model gateway (Python)   | Ruff, strict mypy, import-linter, pytest                                                                       |
 | Contracts (`contracts/`) | Redocly lint; Java responses and the gateway (Schemathesis) tested against them; web types generated from them |
+| Case types               | every file checked against its JSON Schema; published versions can't change (CI and API start-up)              |
 | Images                   | built, started, must pass their health check; Trivy scan of ours and of every image in the Compose file        |
 | Repository               | Prettier, Conventional Commits, gitleaks secret scan, Compose validation                                       |
 
@@ -84,7 +108,8 @@ CI runs the stacks a pull request touches, and everything on `main`
 apps/web/         React web app
 services/api/     Java API and agent harness (Gradle: core is framework-free, app is Spring Boot)
 services/ai/      Python model gateway
-contracts/        OpenAPI files: the source of truth for every HTTP API
+contracts/        OpenAPI files and the case-type schema: the source of truth for every API and format
+case-types/       case types, one YAML file per version
 infra/            Docker Compose, and the init scripts for Postgres and LocalStack
 docs/plan/        the plan, one file per phase
 docs/adr/         architecture decision records

@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=../../../case-type.schema.json
+# error: alias *name not allowed
+id: bad
+version: 1
+title: Bad example
+documents:
+  - id: doc
+    title: A document
+    accept: [application/pdf]
+    maxSizeMb: 5
+form:
+  - &name
+    id: name
+    label: Name
+    type: text
+  - *name

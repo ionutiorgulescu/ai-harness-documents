@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../../case-type.schema.json
+# error: Map keys must be unique
+id: bad
+version: 1
+title: Bad example
+documents:
+  - id: doc
+    title: A document
+    accept: [application/pdf]
+    maxSizeMb: 5
+form: []
+form: []

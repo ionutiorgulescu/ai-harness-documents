@@ -28,11 +28,6 @@ import tools.jackson.databind.json.JsonMapper;
 class SecurityConfig {
 
     @Bean
-    Clock clock() {
-        return Clock.systemUTC();
-    }
-
-    @Bean
     OidcSessionRegistry oidcSessionRegistry() {
         return new BackChannelLogout.NoSessionList();
     }
@@ -53,6 +48,8 @@ class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/me")
                         .authenticated()
+                        .requestMatchers("/case-types", "/case-types/*")
+                        .authenticated() // applicants pick one, admins review against it
                         .requestMatchers("/applicant/**")
                         .access(SessionRealm.required(Realm.APPLICANTS))
                         .requestMatchers("/admin/**")

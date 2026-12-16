@@ -37,4 +37,6 @@ __pycache__/
 
 # Gradle (services/api)
 .gradle/
+# Eclipse's Java compiler output, from editors' Java support (Cursor, VS Code)
+services/api/**/bin/
 .kotlin/

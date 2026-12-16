@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Me } from '../api/client';
+import type { CaseType, CaseTypeSummary, Me } from '../api/client';
 import { browser } from '../session/session';
 import { Providers } from './Providers';
 import { routes } from './routes';
@@ -11,6 +11,49 @@ import { routes } from './routes';
 const APPLICANT: Me = { realm: 'applicants', name: 'Ana Test', email: 'applicant@example.test' };
 const ADMIN: Me = { realm: 'admins', name: 'Alex Admin', email: 'admin@example.test' };
 const SIGN_OUT_URL = 'http://127.0.0.1:8180/realms/applicants/protocol/openid-connect/logout';
+
+const CAR_SALE: CaseType = {
+  id: 'car-sale',
+  version: 1,
+  title: 'Sell a car',
+  description: 'For the seller of a car.',
+  documents: [
+    {
+      id: 'id-card',
+      title: 'Your identity card',
+      help: 'The front of the card.',
+      accept: ['application/pdf', 'image/jpeg'],
+      maxSizeMb: 10,
+      read: [
+        {
+          id: 'full-name',
+          label: 'Full name',
+          type: 'text',
+          required: true,
+          maxLength: 100,
+          multiline: false,
+        },
+        { id: 'valid-until', label: 'Valid until', type: 'date', required: true, min: 'today' },
+      ],
+    },
+  ],
+  form: [
+    {
+      id: 'price',
+      label: 'Price',
+      help: 'As in the contract.',
+      type: 'number',
+      required: true,
+      integer: true,
+      min: 1,
+      unit: 'RON',
+    },
+    { id: 'note', label: 'Note', type: 'text', required: false, maxLength: 500, multiline: true },
+  ],
+};
+const CASE_TYPES: CaseTypeSummary[] = [
+  { id: 'car-sale', version: 1, title: 'Sell a car', description: 'For the seller of a car.' },
+];
 
 type Visitor = Me | 'signed out' | 'api down';
 
@@ -26,6 +69,8 @@ function stubApi(visitor: Visitor) {
     if (path === '/api/logout' && request.method === 'POST') {
       return Promise.resolve(Response.json({ signOutUrl: SIGN_OUT_URL }));
     }
+    if (path === '/api/case-types') return Promise.resolve(Response.json(CASE_TYPES));
+    if (path === '/api/case-types/car-sale') return Promise.resolve(Response.json(CAR_SALE));
     if (path === '/api/actuator/health') return Promise.resolve(Response.json({ status: 'UP' }));
     return Promise.resolve(new Response(null, { status: 404 }));
   });
@@ -105,6 +150,70 @@ describe('the applicant area', () => {
     expect(await screen.findByText(/Nothing needs your review/)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/admin');
     expect(screen.queryByText('Your applications')).not.toBeInTheDocument();
+  });
+});
+
+describe('starting an application', () => {
+  it('is reached from the applicant’s area', async () => {
+    const { router } = open('/applications', APPLICANT);
+
+    await userEvent.click(await link('Start an application'));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Start an application' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/applications/new');
+  });
+
+  it('lists what an applicant can apply for, each linking to what it asks for', async () => {
+    open('/applications/new', APPLICANT);
+
+    expect(await link('Sell a car')).toHaveAttribute('href', '/applications/new/car-sale');
+    expect(screen.getByText('For the seller of a car.')).toBeInTheDocument();
+    expect(document.title).toBe('Start an application | Document checks');
+  });
+
+  it('shows the documents and details a case type asks for, from its definition', async () => {
+    open('/applications/new/car-sale', APPLICANT);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Sell a car' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Your identity card' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('PDF or JPEG, up to 10 MB')).toBeInTheDocument();
+    expect(screen.getByText('We read from it: Full name, Valid until.')).toBeInTheDocument();
+    expect(screen.getByText('A whole number in RON, at least 1')).toBeInTheDocument();
+    expect(screen.getByText('As in the contract.')).toBeInTheDocument();
+    expect(screen.getByText('Text, on several lines, up to 500 characters')).toBeInTheDocument();
+    expect(screen.getAllByText('Optional')).toHaveLength(1); // the note, not the price
+    expect(screen.queryByRole('button', { name: /send|submit/i })).not.toBeInTheDocument();
+  });
+
+  it('says so when there is no case type with that id', async () => {
+    open('/applications/new/house-sale', APPLICANT);
+
+    expect(await screen.findByRole('heading', { name: 'Not found' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'All applications you can start' }),
+    ).toBeInTheDocument();
+  });
+
+  it('sends an admin to the admin area, without asking for the case types', async () => {
+    const { router, fetch } = open('/applications/new/car-sale', ADMIN);
+
+    expect(await screen.findByText(/Nothing needs your review/)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin');
+    const asked = fetch.mock.calls.map(([request]) => new URL(request.url).pathname);
+    expect(asked.filter((path) => path.startsWith('/api/case-types'))).toEqual([]);
+  });
+
+  it('sends a signed-out visitor to the home page', async () => {
+    const { router } = open('/applications/new', 'signed out');
+
+    expect(await link('Sign in')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
   });
 });
 

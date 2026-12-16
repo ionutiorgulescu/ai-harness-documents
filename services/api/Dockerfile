@@ -1,14 +1,19 @@
 # syntax=docker/dockerfile:1
 
 # Java API image. Build from the repository root:
-#   docker build -t api services/api
+#   docker build --build-context case-types=case-types --build-context contracts=contracts \
+#     -t api services/api
+# (or `pnpm api:image`). The two named contexts bring in the case types and their schema, which
+# Gradle packs into the jar (ADR 0025); without them Docker tries to pull images by those names.
 #
 # Base images are pinned by digest (a tag can be moved); Dependabot updates them. Both carry
 # Eclipse Temurin 25.0.5.1, the JDK the build expects (gradle/gradle-daemon-jvm.properties).
 
 # --- build: compile with every check and package the executable jar ---------------------
 FROM eclipse-temurin:25.0.5.1_2-jdk-noble@sha256:e1a6ad3d4280bd8c0e501c240b51c85534caf2322a2ae9156fc64ed263f3892f AS build
-WORKDIR /build
+# The repository's layout, so the build finds ../../case-types and ../../contracts as it does on a
+# developer's machine.
+WORKDIR /repo/services/api
 
 # The wrapper and build scripts first, in their own layer: Gradle and the dependencies are
 # downloaded again only when these change, not on every code change.
@@ -25,6 +30,8 @@ RUN --mount=type=cache,target=/root/.gradle \
 # first, our code last.
 COPY core/src ./core/src
 COPY app/src ./app/src
+COPY --from=case-types . /repo/case-types
+COPY --from=contracts case-type.schema.json /repo/contracts/
 RUN --mount=type=cache,target=/root/.gradle \
     ./gradlew --no-daemon --quiet :app:bootJar \
     && java -Djarmode=tools -jar app/build/libs/app.jar extract --layers --destination /layers

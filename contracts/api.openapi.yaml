@@ -46,6 +46,8 @@ tags:
     description: Signing in and out, and who is signed in
   - name: areas
     description: Placeholders for the applicant and admin areas, until their features arrive
+  - name: case-types
+    description: The forms one can apply with, and what each asks for
 
 paths:
   /actuator/health:
@@ -243,6 +245,55 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /case-types:
+    get:
+      operationId: listCaseTypes
+      tags: [case-types]
+      summary: The forms one can apply with
+      description: |
+        Each case type at its latest version, in short, by id. A new case type is a new file in
+        `case-types/`, so this list grows without code changes (ADR 0024).
+      responses:
+        '200':
+          description: Every case type, sorted by id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseTypeSummaries'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+
+  /case-types/{id}:
+    get:
+      operationId: getCaseType
+      tags: [case-types]
+      summary: One form in full, at its latest version
+      description: |
+        What the web app draws the form from: the documents to upload, the fields read from each,
+        and the fields the applicant fills in. Every default from the case-type schema is filled
+        in, so the page never needs to know them.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/CaseTypeId'
+      responses:
+        '200':
+          description: The case type's latest version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseType'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '404':
+          description: No case type has that id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
 components:
   securitySchemes:
     session:
@@ -348,6 +399,208 @@ components:
         - title: Unauthorized
           status: 401
           detail: Sign in first.
+
+    CaseTypeId:
+      description: A case type's id, as in `case-types/<id>/`.
+      type: string
+      pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+      maxLength: 50
+      examples: [car-sale]
+
+    CaseTypeSummaries:
+      type: array
+      items:
+        $ref: '#/components/schemas/CaseTypeSummary'
+
+    CaseTypeSummary:
+      type: object
+      required: [id, version, title]
+      properties:
+        id:
+          $ref: '#/components/schemas/CaseTypeId'
+        version:
+          description: The latest version, the one new applications use.
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        description:
+          type: string
+      additionalProperties: false
+      examples:
+        - id: car-sale
+          version: 1
+          title: Sell a car
+          description: For someone selling a car registered in Romania.
+
+    CaseType:
+      description: |
+        One version of a case type, in the shape of its file (`contracts/case-type.schema.json`)
+        with every default filled in.
+      type: object
+      required: [id, version, title, documents, form]
+      properties:
+        id:
+          $ref: '#/components/schemas/CaseTypeId'
+        version:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        description:
+          type: string
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentType'
+        form:
+          description: The fields the applicant fills in.
+          type: array
+          items:
+            $ref: '#/components/schemas/Field'
+      additionalProperties: false
+
+    DocumentType:
+      type: object
+      required: [id, title, accept, maxSizeMb, read]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        help:
+          type: string
+        accept:
+          type: array
+          items:
+            type: string
+            enum: [application/pdf, image/jpeg, image/png]
+        maxSizeMb:
+          type: integer
+          minimum: 1
+          maximum: 25
+        read:
+          description: The fields read from this document.
+          type: array
+          items:
+            $ref: '#/components/schemas/Field'
+      additionalProperties: false
+
+    Field:
+      description: A field; its `type` says which limits it has.
+      oneOf:
+        - $ref: '#/components/schemas/TextField'
+        - $ref: '#/components/schemas/DateField'
+        - $ref: '#/components/schemas/NumberField'
+        - $ref: '#/components/schemas/ChoiceField'
+        - $ref: '#/components/schemas/YesNoField'
+        - $ref: '#/components/schemas/EmailField'
+      discriminator:
+        propertyName: type
+        mapping:
+          text: '#/components/schemas/TextField'
+          date: '#/components/schemas/DateField'
+          number: '#/components/schemas/NumberField'
+          choice: '#/components/schemas/ChoiceField'
+          yes-no: '#/components/schemas/YesNoField'
+          email: '#/components/schemas/EmailField'
+
+    TextField:
+      type: object
+      required: [id, label, type, required, maxLength, multiline]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        help: { type: string }
+        type: { const: text }
+        required: { type: boolean }
+        minLength: { type: integer, minimum: 1 }
+        maxLength: { type: integer, minimum: 1 }
+        pattern:
+          description: A regular expression the whole value must match.
+          type: string
+        multiline: { type: boolean }
+      additionalProperties: false
+
+    DateField:
+      type: object
+      required: [id, label, type, required]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        help: { type: string }
+        type: { const: date }
+        required: { type: boolean }
+        min: { $ref: '#/components/schemas/DateLimit' }
+        max: { $ref: '#/components/schemas/DateLimit' }
+      additionalProperties: false
+
+    DateLimit:
+      description: A date (`YYYY-MM-DD`), or `today`, the day the value is checked.
+      type: string
+      pattern: '^(\d{4}-\d{2}-\d{2}|today)$'
+
+    NumberField:
+      type: object
+      required: [id, label, type, required, integer]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        help: { type: string }
+        type: { const: number }
+        required: { type: boolean }
+        min: { type: number }
+        max: { type: number }
+        integer:
+          description: Whole numbers only.
+          type: boolean
+        unit:
+          description: Shown next to the value, e.g. `RON`.
+          type: string
+      additionalProperties: false
+
+    ChoiceField:
+      type: object
+      required: [id, label, type, required, options]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        help: { type: string }
+        type: { const: choice }
+        required: { type: boolean }
+        options:
+          type: array
+          minItems: 2
+          items:
+            type: object
+            required: [value, label]
+            properties:
+              value: { type: string }
+              label: { type: string }
+            additionalProperties: false
+      additionalProperties: false
+
+    YesNoField:
+      type: object
+      required: [id, label, type, required]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        help: { type: string }
+        type: { const: yes-no }
+        required: { type: boolean }
+      additionalProperties: false
+
+    EmailField:
+      type: object
+      required: [id, label, type, required]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        help: { type: string }
+        type: { const: email }
+        required: { type: boolean }
+      additionalProperties: false
 
     Health:
       type: object

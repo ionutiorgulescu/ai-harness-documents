@@ -1,0 +1,57 @@
+package lab.aidocuments.app;
+
+import java.net.http.HttpResponse;
+import java.time.Clock;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.convention.TestBean;
+
+/**
+ * The running API with a real database and Keycloak, shared by every test class that extends this:
+ * one setup means Spring starts one context, on one port. Every response a test reads through
+ * {@link #get} is also checked against the contract.
+ */
+// A fixed port, so Keycloak (started first) knows where to send back-channel logouts.
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
+abstract class ApiTest {
+
+    static final MutableClock CLOCK = new MutableClock();
+
+    @TestBean
+    @SuppressWarnings("unused") // replaces the app's Clock bean; read through CLOCK
+    private Clock clock;
+
+    @LocalServerPort
+    private int port;
+
+    @DynamicPropertySource
+    static void services(DynamicPropertyRegistry registry) {
+        TestDatabase.register(registry);
+        TestKeycloak.register(registry);
+    }
+
+    static Clock clock() {
+        return CLOCK;
+    }
+
+    String api() {
+        return "http://127.0.0.1:" + port;
+    }
+
+    HttpResponse<String> get(Browser browser, String path) {
+        return ApiContract.check("GET", browser.get(api() + path));
+    }
+
+    Browser signedIn(String realm) {
+        Browser browser = new Browser();
+        boolean admin = realm.equals("admins");
+        browser.signIn(
+                api(),
+                realm,
+                admin ? TestKeycloak.newAdmin() : TestKeycloak.APPLICANT,
+                admin ? TestKeycloak.ADMIN_PASSWORD : TestKeycloak.APPLICANT_PASSWORD);
+        return browser;
+    }
+}

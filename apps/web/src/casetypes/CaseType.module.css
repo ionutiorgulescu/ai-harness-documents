@@ -1,0 +1,7 @@
+/* A document inside the page's panel: a plain outline, so the corner brackets stay on panels. */
+.document {
+  padding: var(--mantine-spacing-md);
+  border: 1px solid var(--hud-line);
+  border-radius: 10px;
+  background: rgba(var(--hud-accent-rgb), 0.04);
+}
