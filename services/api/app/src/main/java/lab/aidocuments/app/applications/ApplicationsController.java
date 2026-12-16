@@ -24,6 +24,8 @@ import lab.aidocuments.core.applications.FileType;
 import lab.aidocuments.core.casetypes.CaseType;
 import lab.aidocuments.core.casetypes.CaseTypes;
 import org.jspecify.annotations.Nullable;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.relational.core.conversion.DbActionExecutionException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -33,6 +35,7 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
@@ -51,6 +54,7 @@ class ApplicationsController {
 
     private static final String APPLICATION_PART = "application";
     private static final String DOCUMENT_PART = "document:";
+    private static final String IDEMPOTENCY_KEY = "Idempotency-Key";
 
     private final CaseTypes caseTypes;
     private final DocumentStore documents;
@@ -81,9 +85,25 @@ class ApplicationsController {
     private record Form(String caseTypeId, int version, JsonNode values) {}
 
     @PostMapping(path = "/applications", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    ResponseEntity<?> send(MultipartHttpServletRequest request, OAuth2AuthenticationToken authentication)
+    ResponseEntity<?> send(
+            MultipartHttpServletRequest request,
+            @RequestHeader(name = IDEMPOTENCY_KEY, required = false) @Nullable String idempotencyKey,
+            OAuth2AuthenticationToken authentication)
             throws IOException {
         List<ApplicationProblem> problems = new ArrayList<>();
+        UUID key = uuid(idempotencyKey);
+        if (key == null) {
+            problems.add(new ApplicationProblem(
+                    APPLICATION_PART, "The request needs an " + IDEMPOTENCY_KEY + " header: a UUID."));
+            return invalid(problems);
+        }
+        String subject = authentication.getPrincipal().getName(); // the Keycloak user id (`sub`)
+        // A repeat of a send that was saved: answered with that application, nothing stored again
+        // (ADR 0031).
+        var saved = rows.findByApplicantSubjectAndIdempotencyKey(subject, key);
+        if (saved.isPresent()) {
+            return created(saved.get());
+        }
         Form form = form(request, problems);
         if (form == null) {
             return invalid(problems);
@@ -129,16 +149,41 @@ class ApplicationsController {
         OidcUser user = (OidcUser) authentication.getPrincipal();
         ApplicationRow row = new ApplicationRow(
                 id,
-                user.getName(), // the Keycloak user id (`sub`), as in list and get
+                subject,
+                key,
                 caseType.id(),
                 caseType.version(),
                 "received",
                 FormValues.write(json, checked.values()),
                 now,
                 stored);
-        store.save(row, outbox(row, caseType, user, now));
-        return ResponseEntity.created(URI.create("/applications/" + id))
-                .body(ApplicationViews.full(row, caseType, json));
+        try {
+            store.save(row, outbox(row, caseType, user, now));
+        } catch (DataIntegrityViolationException | DbActionExecutionException e) {
+            // The same key, sent twice at once: the other copy saved first. Its files are kept,
+            // these become orphans (ADR 0031).
+            return created(
+                    rows.findByApplicantSubjectAndIdempotencyKey(subject, key).orElseThrow(() -> e));
+        }
+        return created(row);
+    }
+
+    private ResponseEntity<ApplicationViews.Full> created(ApplicationRow row) {
+        return ResponseEntity.created(URI.create("/applications/" + row.id()))
+                .body(ApplicationViews.full(row, caseTypeOf(row), json));
+    }
+
+    private static @Nullable UUID uuid(@Nullable String text) {
+        if (text == null) {
+            return null;
+        }
+        try {
+            UUID uuid = UUID.fromString(text.trim());
+            // fromString also takes short forms such as 1-2-3-4-5; only the usual 36 characters pass.
+            return uuid.toString().equalsIgnoreCase(text.trim()) ? uuid : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     @GetMapping("/applications")

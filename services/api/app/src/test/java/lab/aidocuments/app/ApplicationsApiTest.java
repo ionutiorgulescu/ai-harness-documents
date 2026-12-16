@@ -10,6 +10,8 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import lab.aidocuments.app.Browser.Part;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,9 +74,18 @@ class ApplicationsApiTest extends ApiTest {
     }
 
     private HttpResponse<String> send(Browser browser, List<Part> parts) {
+        return send(browser, UUID.randomUUID().toString(), parts);
+    }
+
+    /** As the form sends: the CSRF token, and the key it made when it opened (ADR 0031). */
+    private HttpResponse<String> send(Browser browser, String idempotencyKey, List<Part> parts) {
         String token = browser.cookie("XSRF-TOKEN").orElse("");
         return ApiContract.check(
-                "POST", browser.postMultipart(api() + "/applications", Map.of("X-XSRF-TOKEN", token), parts));
+                "POST",
+                browser.postMultipart(
+                        api() + "/applications",
+                        Map.of("X-XSRF-TOKEN", token, "Idempotency-Key", idempotencyKey),
+                        parts));
     }
 
     /** A signed-in applicant's browser, with the CSRF cookie a first GET sets. */
@@ -209,6 +220,77 @@ class ApplicationsApiTest extends ApiTest {
                         document("sale-contract", "contract.pdf", "application/pdf", huge)));
 
         assertThat(sent.statusCode()).isEqualTo(413);
+    }
+
+    @Test
+    void sending_again_with_the_same_key_answers_with_the_saved_application() {
+        Browser browser = applicant(TestKeycloak.APPLICANT);
+        String key = UUID.randomUUID().toString();
+        HttpResponse<String> first = send(browser, key, validParts());
+        int applications = count("applications");
+        int documents = count("application_documents");
+        int outboxRows = count("outbox");
+
+        // Even with other content: the key says it's the same send.
+        HttpResponse<String> again = send(browser, key, List.of(application("{not json")));
+
+        assertThat(again.statusCode()).isEqualTo(201);
+        assertThat(again.headers().firstValue("Location"))
+                .isEqualTo(first.headers().firstValue("Location"));
+        assertThat(JSON.readTree(again.body())).isEqualTo(JSON.readTree(first.body()));
+        assertThat(count("applications")).isEqualTo(applications);
+        assertThat(count("application_documents")).isEqualTo(documents);
+        assertThat(count("outbox")).isEqualTo(outboxRows); // no second email
+        String id = JSON.readTree(first.body()).path("id").asString();
+        assertThat(s3.listObjectsV2(request -> request.bucket("documents").prefix("applications/" + id + "/"))
+                        .keyCount())
+                .isEqualTo(2);
+    }
+
+    @Test
+    void two_copies_sent_at_once_make_one_application() {
+        Browser browser = applicant(TestKeycloak.APPLICANT);
+        String key = UUID.randomUUID().toString();
+        int applications = count("applications");
+
+        List<CompletableFuture<HttpResponse<String>>> copies = List.of(
+                CompletableFuture.supplyAsync(() -> send(browser, key, validParts())),
+                CompletableFuture.supplyAsync(() -> send(browser, key, validParts())));
+
+        assertThat(copies).extracting(copy -> copy.join().statusCode()).containsExactly(201, 201);
+        List<String> ids = copies.stream()
+                .map(copy -> JSON.readTree(copy.join().body()).path("id").asString())
+                .toList();
+        assertThat(ids.get(1)).isEqualTo(ids.get(0));
+        assertThat(count("applications")).isEqualTo(applications + 1);
+    }
+
+    @Test
+    void the_same_key_from_another_applicant_is_their_own_send() {
+        String key = UUID.randomUUID().toString();
+        String mine = JSON.readTree(send(applicant(TestKeycloak.APPLICANT), key, validParts())
+                        .body())
+                .path("id")
+                .asString();
+
+        HttpResponse<String> theirs = send(applicant(TestKeycloak.newApplicant()), key, validParts());
+
+        assertThat(theirs.statusCode()).isEqualTo(201);
+        assertThat(JSON.readTree(theirs.body()).path("id").asString()).isNotEqualTo(mine);
+    }
+
+    @Test
+    void a_send_without_a_usable_key_is_a_problem() {
+        Browser browser = applicant(TestKeycloak.APPLICANT);
+        String token = browser.cookie("XSRF-TOKEN").orElseThrow();
+
+        HttpResponse<String> without = ApiContract.check(
+                "POST", browser.postMultipart(api() + "/applications", Map.of("X-XSRF-TOKEN", token), validParts()));
+        HttpResponse<String> shortForm = send(browser, "1-2-3-4-5", validParts());
+
+        assertThat(without.statusCode()).isEqualTo(400);
+        assertThat(without.body()).contains("Idempotency-Key");
+        assertThat(shortForm.statusCode()).isEqualTo(400);
     }
 
     @Test

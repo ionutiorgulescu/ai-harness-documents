@@ -14,4 +14,7 @@ interface ApplicationRows extends Repository<ApplicationRow, UUID> {
     List<ApplicationRow> findByApplicantSubjectOrderBySentAtDesc(String applicantSubject);
 
     Optional<ApplicationRow> findByIdAndApplicantSubject(UUID id, String applicantSubject);
+
+    /** The application an earlier send with this key saved (ADR 0031). */
+    Optional<ApplicationRow> findByApplicantSubjectAndIdempotencyKey(String applicantSubject, UUID idempotencyKey);
 }

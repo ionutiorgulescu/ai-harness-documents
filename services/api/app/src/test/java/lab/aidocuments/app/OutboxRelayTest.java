@@ -11,6 +11,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import lab.aidocuments.app.emails.Email;
 import lab.aidocuments.app.outbox.Jsonb;
 import lab.aidocuments.app.outbox.OutboxRelay;
@@ -99,7 +100,11 @@ class OutboxRelayTest extends ApiTest {
                 + "\",\"price\":9000}";
         var sent = browser.postMultipart(
                 api() + "/applications",
-                Map.of("X-XSRF-TOKEN", browser.cookie("XSRF-TOKEN").orElseThrow()),
+                Map.of(
+                        "X-XSRF-TOKEN",
+                        browser.cookie("XSRF-TOKEN").orElseThrow(),
+                        "Idempotency-Key",
+                        UUID.randomUUID().toString()),
                 List.of(
                         new Browser.Part(
                                 "application",

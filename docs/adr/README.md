@@ -36,3 +36,4 @@ New ADRs copy [`template.md`](template.md); superseded ADRs are kept and marked.
 | [0028](0028-outbox-for-messages-and-emails.md)   | An outbox table sends the queue messages and the emails                                   | Accepted |
 | [0029](0029-aws-sdk-and-localstack-in-tests.md)  | S3 and SQS through the AWS SDK, tested against a real LocalStack                          | Accepted |
 | [0030](0030-api-email-over-brevo-smtp.md)        | The API sends email through Brevo's SMTP relay                                            | Accepted |
+| [0031](0031-idempotency-key-for-sending.md)      | Sending an application carries an idempotency key                                         | Accepted |

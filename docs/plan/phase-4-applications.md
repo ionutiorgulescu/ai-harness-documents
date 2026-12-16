@@ -169,6 +169,20 @@ lists them.
 
 _You see:_ an application sent from the browser, and the email.
 
+**Done (2026-12-16).** [ADR 0031](../adr/0031-idempotency-key-for-sending.md): the form makes a key
+when it opens and sends it as `Idempotency-Key`; V5 keeps it with the application, unique per
+applicant, and a repeat is answered with the application already saved, before any file is
+looked at. The case-type page is now the form: a file input per document (with a paperclip), an
+input per field type, the API's checks and words run in the browser first, and the API's own
+problems shown next to their fields. A failed send says it's safe to send again, and does so with
+the same key. After sending, the applicant lands on their applications with a notice; each one
+has its own page with its documents and details. Vitest 5.1 can't read a jsdom 31 Blob inside a
+`Request`, so the page tests replace sending, and `api/client.test.ts` checks the multipart
+request in Node's own environment. Tried from the browser: two applications sent, each with its
+files encrypted in the bucket, its queue message, and the email in the inbox. A tab left open
+while the routes changed crashed on the list page after a send (the router is made once per
+page load); a reload fixed it, and it can't happen outside development.
+
 ### 4.7 Checks, CI and docs
 
 CI covers the new tests; README (sending an application, the outbox), the private note
@@ -188,7 +202,7 @@ system.
   checked against the version policy.
 - **The Brevo API key (4.5):** decided: the same SMTP relay and key Keycloak uses
   ([ADR 0030](../adr/0030-api-email-over-brevo-smtp.md)).
-- **Sending twice (4.6):** a double click or a retried request; an idempotency key from the
-  browser, or a check on the server.
+- **Sending twice (4.6):** decided: an idempotency key from the form
+  ([ADR 0031](../adr/0031-idempotency-key-for-sending.md)).
 - **LocalStack without persistence:** restarting it empties the bucket while Postgres keeps the
   rows. Development only; whether the app should say so when a document is missing.

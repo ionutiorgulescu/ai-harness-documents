@@ -316,8 +316,12 @@ paths:
 
         Once stored, the application's message to the agent and the "we're processing it" email
         to the account's address are sent in the background (ADR 0028).
+
+        Sending again with the same `Idempotency-Key` changes nothing: the answer is the
+        application saved the first time, as a `201` again (ADR 0031).
       parameters:
         - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -329,7 +333,9 @@ paths:
                 contentType: application/json
       responses:
         '201':
-          description: Stored. `Location` is the application's address.
+          description: |
+            Stored, now or by an earlier send with the same key. `Location` is the application's
+            address.
           headers:
             Location:
               required: true
@@ -429,6 +435,15 @@ components:
       description: The Keycloak realm to sign in to.
       schema:
         $ref: '#/components/schemas/Realm'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        A random UUID the form makes when it opens, the same on every try of one send (ADR 0031).
+      schema:
+        type: string
+        format: uuid
     Csrf:
       name: X-XSRF-TOKEN
       in: header
@@ -879,7 +894,7 @@ components:
           type: string
           description: |
             Where: `values.<field id>`, `documents.<document id>`, or `application` for the
-            request as a whole.
+            request as a whole (its parts and its `Idempotency-Key`).
           examples: [values.vin, documents.id-card, application]
         message:
           type: string

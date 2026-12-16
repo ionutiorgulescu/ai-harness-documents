@@ -47,6 +47,7 @@ was chosen and the trade-offs accepted. New decisions get an ADR in the same pul
 | Outbox                | Queue messages and emails written to an outbox in the application's transaction, sent and retried by a relay; email to the account's address.                             | [0028](../adr/0028-outbox-for-messages-and-emails.md)                                         |
 | AWS in code and tests | The AWS SDK v2 directly; tests run against a real LocalStack with a CI auth token.                                                                                        | [0029](../adr/0029-aws-sdk-and-localstack-in-tests.md)                                        |
 | Email from the API    | Brevo's SMTP relay, with the same login and key Keycloak uses.                                                                                                            | [0030](../adr/0030-api-email-over-brevo-smtp.md)                                              |
+| Sending twice         | An idempotency key from the form; a repeat gets the application already saved.                                                                                            | [0031](../adr/0031-idempotency-key-for-sending.md)                                            |
 
 ## 2. Case types
 

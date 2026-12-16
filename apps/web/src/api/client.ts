@@ -86,3 +86,62 @@ export async function getCaseType(id: string): Promise<CaseType | null> {
   if (response.status === 404) return null;
   throw new Error(`GET /case-types/${id} answered ${response.status}`);
 }
+
+export type Application = components['schemas']['Application'];
+export type ApplicationSummary = components['schemas']['ApplicationSummary'];
+export type ApplicationProblem = components['schemas']['ApplicationProblem'];
+export type FieldValues = components['schemas']['FieldValues'];
+type ApplicationUpload = components['schemas']['ApplicationUpload'];
+
+/** What sending an application came to: saved, refused with problems, or refused as a whole. */
+export type SendResult =
+  | { kind: 'sent'; application: Application }
+  | { kind: 'invalid'; problems: ApplicationProblem[] }
+  | { kind: 'outdated' } // the case type has a newer version (409)
+  | { kind: 'too-large' }; // past what the API takes at all (413)
+
+/**
+ * Sends an application with its files in one multipart request (ADR 0027). `idempotencyKey` is
+ * the form's own: sending again with it answers with the application already saved (ADR 0031).
+ * Anything but the answers above throws.
+ */
+export async function sendApplication(
+  form: { caseTypeId: string; version: number; values: FieldValues },
+  files: Record<string, File>,
+  idempotencyKey: string,
+): Promise<SendResult> {
+  const body = new FormData();
+  body.append('application', new Blob([JSON.stringify(form)], { type: 'application/json' }));
+  for (const [documentId, file] of Object.entries(files))
+    body.append(`document:${documentId}`, file);
+  const { data, error, response } = await api.POST('/applications', {
+    params: {
+      header: { 'X-XSRF-TOKEN': cookie('XSRF-TOKEN') ?? '', 'Idempotency-Key': idempotencyKey },
+    },
+    // The generated type can't describe parts named by document; the FormData is what's sent.
+    body: form as unknown as ApplicationUpload,
+    bodySerializer: () => body,
+  });
+  if (data) return { kind: 'sent', application: data };
+  if (response.status === 400 && 'problems' in error) {
+    return { kind: 'invalid', problems: error.problems };
+  }
+  if (response.status === 409) return { kind: 'outdated' };
+  if (response.status === 413) return { kind: 'too-large' };
+  throw new Error(`POST /applications answered ${response.status}`);
+}
+
+/** The applicant's own applications, newest first. */
+export async function getApplications(): Promise<ApplicationSummary[]> {
+  const { data, response } = await api.GET('/applications');
+  if (!data) throw new Error(`GET /applications answered ${response.status}`);
+  return data;
+}
+
+/** One of the applicant's applications, or `null` when there is none with that id (a 404). */
+export async function getApplication(id: string): Promise<Application | null> {
+  const { data, response } = await api.GET('/applications/{id}', { params: { path: { id } } });
+  if (data) return data;
+  if (response.status === 404) return null;
+  throw new Error(`GET /applications/${id} answered ${response.status}`);
+}

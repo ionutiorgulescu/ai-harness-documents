@@ -243,6 +243,9 @@ export interface paths {
          *
          *     Once stored, the application's message to the agent and the "we're processing it" email
          *     to the account's address are sent in the background (ADR 0028).
+         *
+         *     Sending again with the same `Idempotency-Key` changes nothing: the answer is the
+         *     application saved the first time, as a `201` again (ADR 0031).
          */
         post: operations["sendApplication"];
         delete?: never;
@@ -559,7 +562,7 @@ export interface components {
         ApplicationProblem: {
             /**
              * @description Where: `values.<field id>`, `documents.<document id>`, or `application` for the
-             *     request as a whole.
+             *     request as a whole (its parts and its `Idempotency-Key`).
              * @example values.vin
              * @example documents.id-card
              * @example application
@@ -607,6 +610,8 @@ export interface components {
     parameters: {
         /** @description The Keycloak realm to sign in to. */
         Realm: components["schemas"]["Realm"];
+        /** @description A random UUID the form makes when it opens, the same on every try of one send (ADR 0031). */
+        IdempotencyKey: string;
         /** @description The value of the `XSRF-TOKEN` cookie. */
         Csrf: string;
     };
@@ -908,6 +913,8 @@ export interface operations {
             header: {
                 /** @description The value of the `XSRF-TOKEN` cookie. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description A random UUID the form makes when it opens, the same on every try of one send (ADR 0031). */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path?: never;
             cookie?: never;
@@ -918,7 +925,10 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Stored. `Location` is the application's address. */
+            /**
+             * @description Stored, now or by an earlier send with the same key. `Location` is the application's
+             *     address.
+             */
             201: {
                 headers: {
                     Location: string;

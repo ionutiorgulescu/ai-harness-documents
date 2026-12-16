@@ -16,6 +16,7 @@ import org.springframework.data.relational.core.mapping.Table;
 record ApplicationRow(
         @Id UUID id,
         String applicantSubject,
+        UUID idempotencyKey,
         String caseTypeId,
         int caseTypeVersion,
         String status,
