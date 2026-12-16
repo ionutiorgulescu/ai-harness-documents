@@ -89,6 +89,14 @@ Errors as RFC 9457 problems, with one entry per field or document at fault.
 
 _You see:_ the contract, linted, and the web app's regenerated types.
 
+**Done (2026-12-16).** The three endpoints are in the contract, applicants only. The multipart
+body has an `application` part (JSON: case type, version, values by field id) and one
+`document:<document id>` part per file. A `400` lists every problem with where it is
+(`values.<field>`, `documents.<document>`, `application`); a form drawn from an older version gets
+`409`, since new applications use the latest; a file past the API's own limit gets `413`. Someone
+else's application answers `404`, like a missing one. Statuses start with `received`; the agent
+adds more in phase 7. File names aren't kept.
+
 ### 4.3 Checking an application, in `core`
 
 One generic check, no Spring: form values against each field's type and limits, documents

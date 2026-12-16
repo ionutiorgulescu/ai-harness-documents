@@ -5,7 +5,8 @@ info:
   summary: The Java service's public API, used by the web app.
   description: |
     Applicants submit applications and follow them; admins review the ones the agent sends
-    them. So far: the health check, and signing in and out (phase 2).
+    them. So far: the health check, signing in and out (phase 2), the case types (phase 3), and
+    sending an application (phase 4).
 
     **Signing in (ADR 0019).** The API is the web app's backend-for-frontend: it does the
     OpenID Connect sign-in with Keycloak and keeps every token itself. The browser only holds
@@ -48,6 +49,8 @@ tags:
     description: Placeholders for the applicant and admin areas, until their features arrive
   - name: case-types
     description: The forms one can apply with, and what each asks for
+  - name: applications
+    description: An applicant's applications, sent with a case type's form and documents
 
 paths:
   /actuator/health:
@@ -289,6 +292,122 @@ paths:
           $ref: '#/components/responses/NotSignedIn'
         '404':
           description: No case type has that id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /applications:
+    post:
+      operationId: sendApplication
+      tags: [applications]
+      summary: Send an application
+      description: |
+        The form and its documents in one request, sent in one go (ADR 0027). Applicants only.
+
+        - The `application` part is JSON: the case type, the version the form was drawn from,
+          and the values, by field id.
+        - Each document is a part named `document:<document id>`, one file each.
+
+        The API checks everything against that case-type version, whatever the browser checked:
+        each value against its field's type and limits, each required document present, each
+        file's type by its first bytes (not its name), its size against the document's
+        `maxSizeMb`. If anything is wrong, nothing is stored and every problem is listed.
+
+        Once stored, the application's message to the agent and the "we're processing it" email
+        to the account's address are sent in the background (ADR 0028).
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApplicationUpload'
+            encoding:
+              application:
+                contentType: application/json
+      responses:
+        '201':
+          description: Stored. `Location` is the application's address.
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          description: The application doesn't meet its case type; nothing was stored.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InvalidApplication'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: |
+            The form was drawn from a version that is no longer the latest; reload it and send
+            again. New applications always use a case type's latest version (ADR 0025).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: A file, or the whole request, is larger than the API accepts at all.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    get:
+      operationId: listApplications
+      tags: [applications]
+      summary: The applicant's own applications
+      description: Applicants only; each sees only their own.
+      responses:
+        '200':
+          description: The applicant's applications, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationSummaries'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /applications/{id}:
+    get:
+      operationId: getApplication
+      tags: [applications]
+      summary: One of the applicant's applications
+      description: |
+        Applicants only. Someone else's application answers `404`, as a missing one does, so ids
+        can't be probed.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ApplicationId'
+      responses:
+        '200':
+          description: The application, with its values and the documents sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No application of this applicant has that id.
           content:
             application/problem+json:
               schema:
@@ -600,6 +719,171 @@ components:
         help: { type: string }
         type: { const: email }
         required: { type: boolean }
+      additionalProperties: false
+
+    ApplicationId:
+      type: string
+      format: uuid
+
+    ApplicationUpload:
+      description: |
+        The multipart body of `POST /applications`: the `application` part, and one
+        `document:<document id>` part per document.
+      type: object
+      required: [application]
+      properties:
+        application:
+          $ref: '#/components/schemas/ApplicationForm'
+      patternProperties:
+        '^document:[a-z][a-z0-9]*(-[a-z0-9]+)*$':
+          type: string
+          contentMediaType: application/octet-stream
+          description: One document's file; its type is judged by its first bytes.
+      additionalProperties: false
+
+    ApplicationForm:
+      type: object
+      required: [caseTypeId, version, values]
+      properties:
+        caseTypeId:
+          $ref: '#/components/schemas/CaseTypeId'
+        version:
+          type: integer
+          minimum: 1
+          description: The case-type version the form was drawn from.
+        values:
+          $ref: '#/components/schemas/FieldValues'
+      additionalProperties: false
+      examples:
+        - caseTypeId: car-sale
+          version: 1
+          values: { vin: WVWZZZ1KZAW000001, sold-on: '2026-12-01', price: 25000 }
+
+    FieldValues:
+      description: |
+        Values by field id. A text, date, choice or email field takes a string (a date as
+        `YYYY-MM-DD`); a number field a number; a yes-no field a boolean. An optional field
+        left empty is left out.
+      type: object
+      additionalProperties:
+        type: [string, number, boolean]
+
+    ApplicationStatus:
+      description: |
+        Where the application is. `received`: stored, waiting for the agent. More statuses come
+        with the agent (phase 7).
+      type: string
+      enum: [received]
+
+    ApplicationCaseType:
+      description: The case type and version an application was sent with.
+      type: object
+      required: [id, version, title]
+      properties:
+        id:
+          $ref: '#/components/schemas/CaseTypeId'
+        version:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+      additionalProperties: false
+
+    ApplicationSummaries:
+      type: array
+      items:
+        $ref: '#/components/schemas/ApplicationSummary'
+
+    ApplicationSummary:
+      type: object
+      required: [id, caseType, status, sentAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/ApplicationId'
+        caseType:
+          $ref: '#/components/schemas/ApplicationCaseType'
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        sentAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+
+    Application:
+      type: object
+      required: [id, caseType, status, sentAt, values, documents]
+      properties:
+        id:
+          $ref: '#/components/schemas/ApplicationId'
+        caseType:
+          $ref: '#/components/schemas/ApplicationCaseType'
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        sentAt:
+          type: string
+          format: date-time
+        values:
+          $ref: '#/components/schemas/FieldValues'
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/SentDocument'
+      additionalProperties: false
+
+    SentDocument:
+      description: A document as stored. Its file's name isn't kept (ADR 0027).
+      type: object
+      required: [id, title, contentType, sizeBytes]
+      properties:
+        id:
+          type: string
+          description: The document's id in the case type.
+        title:
+          type: string
+        contentType:
+          type: string
+          enum: [application/pdf, image/jpeg, image/png]
+          description: As judged from the file's first bytes.
+        sizeBytes:
+          type: integer
+          minimum: 1
+      additionalProperties: false
+
+    InvalidApplication:
+      description: A `400` for an application that doesn't meet its case type.
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [problems]
+          properties:
+            problems:
+              type: array
+              minItems: 1
+              items:
+                $ref: '#/components/schemas/ApplicationProblem'
+      examples:
+        - title: Bad Request
+          status: 400
+          detail: The application has 2 problems.
+          problems:
+            - at: values.vin
+              message: '17 letters and digits, without I, O or Q.'
+            - at: documents.sale-contract
+              message: Attach this document.
+
+    ApplicationProblem:
+      type: object
+      required: [at, message]
+      properties:
+        at:
+          type: string
+          description: |
+            Where: `values.<field id>`, `documents.<document id>`, or `application` for the
+            request as a whole.
+          examples: [values.vin, documents.id-card, application]
+        message:
+          type: string
+          description: Plain words for the applicant.
       additionalProperties: false
 
     Health:
