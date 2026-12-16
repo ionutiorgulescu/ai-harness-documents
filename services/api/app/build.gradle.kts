@@ -29,6 +29,14 @@ dependencies {
     testImplementation(libs.jackson.dataformat.yaml) // the API contract is YAML
 }
 
+// No Mockito: the tests use real Postgres and Keycloak, and fakes such as @TestBean. Spring Boot's
+// test starter brings it in anyway, and Spring then loads Mockito's Java agent at run time, which
+// Java warns about and a later Java will refuse. If mocks are ever needed, add Mockito back as a
+// -javaagent, as its docs describe.
+configurations.matching { it.name.startsWith("test") }.configureEach {
+    exclude(group = "org.mockito")
+}
+
 // The tests run the same Postgres setup scripts as infra/docker-compose.yml, so the database roles
 // they check are the ones used locally.
 tasks.withType<Test>().configureEach {

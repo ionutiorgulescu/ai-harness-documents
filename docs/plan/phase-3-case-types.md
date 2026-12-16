@@ -195,6 +195,13 @@ faint grid, glass panels with corner brackets, monospace labels and buttons), as
 
 _You see:_ the pull request with CI green; then you merge.
 
+**Done (2026-12-16).** CI already covered case types: the TypeScript job checks every file
+against the schema and the version numbering, the Java job loads them, and the "Published case
+types unchanged" job refuses edits. The Java tests now allow native access, so the JNA warning
+seen in CI goes. Mockito, which the tests never used, is excluded: Spring loaded its Java agent at
+run time, and Java warned about that too. The README has a "Case types" section on adding a
+version.
+
 ## To decide during this phase
 
 These come up as we reach the step; I'll ask, and each answer gets an ADR if it shapes the
