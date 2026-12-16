@@ -43,6 +43,8 @@ was chosen and the trade-offs accepted. New decisions get an ADR in the same pul
 | Images          | Pinned by digest; Trivy fails CI on fixable HIGH/CRITICAL in our images and reports the rest weekly; OS updates applied at build.                                         | [0023](../adr/0023-image-scanning-and-patching.md)                                            |
 | Case-type files | YAML 1.2, checked against `contracts/case-type.schema.json`; one immutable file per version, recorded in Postgres.                                                        | [0024](../adr/0024-case-type-format-and-schema.md), [0025](../adr/0025-case-type-versions.md) |
 | Data access     | Spring Data JDBC: records and repositories in `app` that declare only the methods each table needs; the database enforces rules too.                                      | [0026](../adr/0026-data-access-spring-data-jdbc.md)                                           |
+| Uploads         | Through the API, form and files in one request, sent in one go; files checked by their first bytes before S3.                                                             | [0027](../adr/0027-uploads-through-the-api.md)                                                |
+| Outbox          | Queue messages and emails written to an outbox in the application's transaction, sent and retried by a relay; email to the account's address.                             | [0028](../adr/0028-outbox-for-messages-and-emails.md)                                         |
 
 ## 2. Case types
 
@@ -99,9 +101,9 @@ Decided:
 - **Form fields and checks** for the car sale: phase 5.
 - **Format of case-type files:** YAML, against a JSON Schema ([phase 3](phase-3-case-types.md)).
   The format of the rules inside them: phase 5.
-- **Saving to Postgres and sending to SQS consistently:** an outbox table, agreed for
-  [phase 4](phase-4-applications.md); its ADR in step 4.1.
-- **Which email address gets notifications:** the account's, agreed for
-  [phase 4](phase-4-applications.md).
+- ~~**Saving to Postgres and sending to SQS consistently.**~~ An outbox table
+  ([0028](../adr/0028-outbox-for-messages-and-emails.md)).
+- ~~**Which email address gets notifications.**~~ The account's
+  ([0028](../adr/0028-outbox-for-messages-and-emails.md)).
 - ~~**LocalStack Hobby plan** covers S3, SQS and the encryption we need.~~ Checked in phase 1:
   it does, but doesn't enforce access rules, so the API enforces them ([0006](../adr/0006-documents-in-s3-on-localstack.md)).

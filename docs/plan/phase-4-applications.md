@@ -75,6 +75,12 @@ notification address.
 
 _You see:_ the ADRs and their index rows.
 
+**Done (2026-12-16).** [ADR 0027](../adr/0027-uploads-through-the-api.md) (uploads through the
+API, in one go; presigned URLs and drafts as the options that lost) and
+[ADR 0028](../adr/0028-outbox-for-messages-and-emails.md) (the outbox, with the account's email
+address; sending after commit and a Postgres queue as the options that lost). The plan's open
+questions on consistency and the notification address are closed.
+
 ### 4.2 The contract
 
 `POST /applications` (multipart: the case type, its version, the form values and one part per
