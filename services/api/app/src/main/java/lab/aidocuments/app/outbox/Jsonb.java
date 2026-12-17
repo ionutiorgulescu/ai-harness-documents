@@ -3,13 +3,17 @@ package lab.aidocuments.app.outbox;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import org.postgresql.util.PGobject;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
+import org.springframework.data.convert.CustomConversions;
 import org.springframework.data.convert.ReadingConverter;
 import org.springframework.data.convert.WritingConverter;
 import org.springframework.data.jdbc.core.convert.JdbcCustomConversions;
+import org.springframework.data.jdbc.core.mapping.JdbcSimpleTypes;
+import org.springframework.data.mapping.model.SimpleTypeHolder;
 
 /**
  * A {@code JSONB} column's value, as JSON text. Spring Data JDBC knows no JSON type, so two
@@ -23,7 +27,12 @@ public record Jsonb(String json) {
 
         @Bean
         JdbcCustomConversions jdbcCustomConversions() {
-            return new JdbcCustomConversions(List.of(new ToPostgres(), new FromPostgres()));
+            // PGobject is a type the Postgres driver stores as it is; saying so keeps Spring Data
+            // from warning that the converters lead to a type it doesn't know.
+            var postgresTypes = new SimpleTypeHolder(Set.of(PGobject.class), JdbcSimpleTypes.HOLDER);
+            return new JdbcCustomConversions(
+                    CustomConversions.StoreConversions.of(postgresTypes),
+                    List.of(new ToPostgres(), new FromPostgres()));
         }
     }
 

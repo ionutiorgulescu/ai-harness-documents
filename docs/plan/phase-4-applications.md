@@ -190,6 +190,13 @@ CI covers the new tests; README (sending an application, the outbox), the privat
 
 _You see:_ the pull request with CI green; then you merge.
 
+**Done (2026-12-16), apart from the pull request.** The Java job gets `LOCALSTACK_AUTH_TOKEN` from
+a repository secret (also needed as a Dependabot secret), and runs when the LocalStack init script
+changes. The README describes sending an application, the outbox and the real emails. The API
+image starts healthy without LocalStack or Brevo, as the CI smoke test runs it. Spring Data's
+warnings about the JSONB converters are gone: Postgres's `PGobject` is declared a type the driver
+stores as it is.
+
 ## To decide during this phase
 
 These come up as we reach the step; I'll ask, and each answer gets an ADR if it shapes the

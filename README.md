@@ -52,19 +52,24 @@ Why each part is there, and what was traded off: [architecture decisions](docs/a
 
 ## Status
 
-**Phase 3 of 11, case types.** Each process is now a versioned file; nothing can be submitted
-yet:
+**Phase 4 of 11, applications.** Applicants can now send an application:
 
-- The car sale is `case-types/car-sale/1.yaml`: its documents, what is read from each, and the
-  form fields, checked against a JSON Schema.
-- The API loads every case type at start-up and refuses to start, listing every problem, if one
-  is broken, or if a published version was edited or removed.
-- Signed-in people read them through `GET /case-types` and `GET /case-types/{id}`; the web app's
-  "Start an application" page is drawn from them, not written by hand.
+- The case type's page is the form: a file input per document, an input per field type. The
+  browser runs the API's checks first, and shows the API's own problems next to their fields.
+- Everything goes in one request. The API checks it against the case type again (a file's type by
+  its first bytes, not its name), puts the files in the encrypted S3 bucket, then saves the
+  application, its documents and its outbox rows in one transaction
+  ([0027](docs/adr/0027-uploads-through-the-api.md)).
+- A relay sends what the outbox holds: the application's id to the agent's SQS queue, and a "we
+  received your application" email through Brevo. A failure is retried, waiting longer each time
+  ([0028](docs/adr/0028-outbox-for-messages-and-emails.md),
+  [0030](docs/adr/0030-api-email-over-brevo-smtp.md)).
+- Each form sends an idempotency key, so a double click or a retry never makes a second
+  application ([0031](docs/adr/0031-idempotency-key-for-sending.md)).
+- Applicants see their applications, newest first, and each one as sent.
 
-Phase 2 added login: applicants register and sign in, admins need an authenticator code every
-time, and the browser holds only a session cookie. Next: applications and uploads (phase 4). The
-full list is in the [plan](docs/plan/plan.md).
+Phase 3 made each process a versioned file (the case types below); phase 2 added login. Next: the
+agent reads the documents (phase 5). The full list is in the [plan](docs/plan/plan.md).
 
 ## Case types
 
@@ -89,15 +94,15 @@ the first time it loaded it.
 
 ## How it's checked
 
-| Stack                    | Checks                                                                                                         |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Web app (TypeScript)     | strict `tsc`, ESLint (type-aware, React hooks), Vitest and Testing Library, production build                   |
-| Java API                 | Spotless, Error Prone, NullAway, `-Werror`, ArchUnit, JUnit with Testcontainers Postgres and Keycloak          |
-| Model gateway (Python)   | Ruff, strict mypy, import-linter, pytest                                                                       |
-| Contracts (`contracts/`) | Redocly lint; Java responses and the gateway (Schemathesis) tested against them; web types generated from them |
-| Case types               | every file checked against its JSON Schema; published versions can't change (CI and API start-up)              |
-| Images                   | built, started, must pass their health check; Trivy scan of ours and of every image in the Compose file        |
-| Repository               | Prettier, Conventional Commits, gitleaks secret scan, Compose validation                                       |
+| Stack                    | Checks                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Web app (TypeScript)     | strict `tsc`, ESLint (type-aware, React hooks), Vitest and Testing Library, production build                      |
+| Java API                 | Spotless, Error Prone, NullAway, `-Werror`, ArchUnit, JUnit with Testcontainers Postgres, Keycloak and LocalStack |
+| Model gateway (Python)   | Ruff, strict mypy, import-linter, pytest                                                                          |
+| Contracts (`contracts/`) | Redocly lint; Java responses and the gateway (Schemathesis) tested against them; web types generated from them    |
+| Case types               | every file checked against its JSON Schema; published versions can't change (CI and API start-up)                 |
+| Images                   | built, started, must pass their health check; Trivy scan of ours and of every image in the Compose file           |
+| Repository               | Prettier, Conventional Commits, gitleaks secret scan, Compose validation                                          |
 
 CI runs the stacks a pull request touches, and everything on `main`
 ([ADR 0018](docs/adr/0018-ci-and-dependency-updates.md)).
@@ -142,6 +147,10 @@ pnpm check                  # every stack's checks and tests
 | Keycloak admin | http://127.0.0.1:8180                 |
 | Postgres       | `127.0.0.1:5434`                      |
 | LocalStack     | http://127.0.0.1:4567                 |
+
+Emails are real: they go through Brevo with the SMTP login and key in `.env`, to the address of
+the account that sent the application ([0010](docs/adr/0010-email-via-brevo.md)). Use inboxes
+you own, and made-up documents, never real ones.
 
 Test users (synthetic; passwords in `.env`): `applicant@example.test` in the applicants realm,
 and `admin@example.test` in the admins realm. Admins set up an authenticator app at their first
