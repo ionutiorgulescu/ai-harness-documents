@@ -145,6 +145,18 @@ type it needs, ids are unique; every problem listed at once, as today.
 
 _You see:_ the tests, one per check and per loader problem, failing when the code is removed.
 
+**Done (2026-12-17).** `core.rules` holds the fixed checks, each taking text, number or date
+values and answering pass, fail or unsure: `valid-cnp` (the check digit and a real date of birth;
+not the county code, whose list has changed), `same-text` (case and spacing ignored, for a VIN or
+a CNP), `same-number`, `same-date`, `same-name` (case, spacing, hyphens and diacritics ignored;
+the same words in another order are unsure), `different-name`, `not-before`, `within-days-before`
+(with `days`) and `at-most` (with `max`). Case types now carry their rules (`Rules`, empty for
+version 1), and the loader checks that each rule names a real check, gets as many fields as the
+check takes, refers to fields and documents that exist, gives each check values of its kinds,
+gives `days` and `max` exactly when the check uses them, and has an id no other rule has. 9 check
+tests (CNP and name cases among them, with synthetic codes) and 7 loader tests; breaking the check
+digit, the "unsure" for names in another order, or the rule checks each made a test fail.
+
 ### 5.4 Version 2 of the car sale
 
 `case-types/car-sale/2.yaml`, published and recorded at start-up. The web form shows version 2's

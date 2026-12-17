@@ -12,7 +12,7 @@ form: []
 rules:
   fixed:
     - id: one
-      check: at-most-days-apart
+      check: within-days-before
       fields: [doc.a, today]
       days: 0
       ifFails: admin

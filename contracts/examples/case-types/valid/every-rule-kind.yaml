@@ -23,6 +23,9 @@ documents:
       - id: amount
         label: Amount
         type: number
+      - id: paid-on
+        label: Paid on
+        type: date
 form:
   - id: number
     label: Your document's number
@@ -40,11 +43,11 @@ rules:
       ifFails: reject
       reason: Your document has expired.
     - id: recent
-      check: at-most-days-apart
-      fields: [id-card.valid-until, today]
+      check: within-days-before
+      fields: [receipt.paid-on, today]
       days: 30
       ifFails: admin
-      reason: The document expires within 30 days.
+      reason: The receipt is more than 30 days old.
     - id: small-amount
       check: at-most
       fields: [receipt.amount]
