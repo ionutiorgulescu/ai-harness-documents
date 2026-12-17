@@ -47,7 +47,7 @@ class CaseTypeLoaderTest {
         var caseTypes = new CaseTypeLoader()
                 .load(new CaseTypeProperties("classpath:case-types/", SCHEMA))
                 .caseTypes();
-        assertThat(caseTypes.latest("car-sale")).map(CaseType::version).contains(1);
+        assertThat(caseTypes.latest("car-sale")).map(CaseType::version).contains(2);
     }
 
     @Test

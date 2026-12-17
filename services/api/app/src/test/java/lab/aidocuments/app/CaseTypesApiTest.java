@@ -35,7 +35,7 @@ class CaseTypesApiTest extends ApiTest {
         JsonNode list = JSON.readTree(response.body());
         assertThat(list).hasSize(1);
         assertThat(list.get(0).get("id").asString()).isEqualTo("car-sale");
-        assertThat(list.get(0).get("version").asInt()).isEqualTo(1);
+        assertThat(list.get(0).get("version").asInt()).isEqualTo(2);
         assertThat(list.get(0).get("title").asString()).isEqualTo("Sell a car");
     }
 

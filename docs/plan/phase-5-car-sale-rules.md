@@ -165,6 +165,15 @@ fields; an application sent under version 1 still opens.
 _You see:_ the start page offering version 2, an application sent with it, and its row pointing
 at version 2.
 
+**Done (2026-12-17).** `case-types/car-sale/2.yaml`: three documents (the ID card, the sale
+contract, and the tax certificate, read for its holder, date issued and local taxes owed), version
+1's four form fields, 12 fixed rules (10 reject, 2 go to an admin: the certificate's 30 days and
+the filing window), 4 model rules (all to an admin) and both escalations. An expired ID is now a
+rule's rejection, with its reason, not a refused reading. The tests that send applications use
+version 2; the "older form" test uses the real version 1, which still loads and gets `409` for new
+applications. Locally, start-up recorded version 2 next to version 1, a new application sent from
+the browser points at version 2 with its three documents, and the earlier ones keep version 1.
+
 ### 5.5 Checks, CI and docs
 
 Full checks, the README's status, private notes, the pull request.
