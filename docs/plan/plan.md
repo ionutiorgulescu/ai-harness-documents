@@ -8,8 +8,8 @@ The first process is a **car sale (seller side)**: a Romanian ID document and a 
 contract, both PDFs. The app is not tied to it: every process is a **case type**, so other
 documents and other rules can be added later without changing the code.
 
-Status: phases 1 (the walking skeleton), 2 (login) and 3 (case types) done and merged; phase 4
-(submitting an application) planned. Each phase is detailed and agreed before any code is written.
+Status: phases 1 (the walking skeleton), 2 (login), 3 (case types) and 4 (submitting an
+application) done and merged; phase 5 (rules for the car sale) planned. Each phase is detailed and agreed before any code is written.
 
 ## 1. Decisions so far
 
@@ -83,7 +83,8 @@ Decided:
    application saved in Postgres, a message on SQS, the "we're processing it" email via Brevo.
    Detailed in [phase-4-applications.md](phase-4-applications.md).
 5. **Rules for the car sale:** a working session to decide the form fields and the checks for
-   the ID card and the contract, written into the car-sale case type.
+   the ID card and the contract, written into the car-sale case type. Detailed in
+   [phase-5-car-sale-rules.md](phase-5-car-sale-rules.md).
 6. **Reading the documents:** text and fields pulled out of the PDFs through the gateway (OCR or
    a vision model), driven by the fields the case type asks for.
 7. **The agent and its harness:** a worker reads from SQS, runs the case type's fixed and model
@@ -100,7 +101,8 @@ Decided:
 
 - **Who applies, and to do what?** The applicant is the seller. In Romania the seller usually
   declares the sale to the local tax office, and the buyer registers the car (transcriere).
-  Which process is this? Settled in phase 5.
+  Which process is this? The seller leaving the tax records
+  ([phase 5](phase-5-car-sale-rules.md)); its ADR comes in 5.1.
 - **Form fields and checks** for the car sale: phase 5.
 - **Format of case-type files:** YAML, against a JSON Schema ([phase 3](phase-3-case-types.md)).
   The format of the rules inside them: phase 5.
