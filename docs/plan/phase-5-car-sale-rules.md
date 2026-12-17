@@ -8,7 +8,7 @@ that is the agent's job, in phase 7.
 ## Done when
 
 - The process is settled and on record: the **seller takes the sold car off their local tax
-  records**, by sending the signed sale contract to the local tax office.
+  records**, with their ID card, the signed sale contract and a tax attestation certificate.
 - `contracts/case-type.schema.json` describes fixed checks, model checks and escalation rules,
   with valid and invalid examples; version 1 of the car sale still passes, unchanged.
 - The API refuses to start on a case type whose rules name a fixed check that doesn't exist,
@@ -24,7 +24,7 @@ that is the agent's job, in phase 7.
 
 | Topic   | Decision                                                                                                                                                                       |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Process | **The seller leaves the tax records.** The applicant sold a car registered in Romania and sends their ID card and the signed contract (form ITL 054) for the tax office.       |
+| Process | **The seller leaves the tax records.** The applicant sold a car registered in Romania and sends their ID card, the signed contract and a tax attestation certificate.          |
 | Scope   | **Format, version 2 and the fixed checks.** The schema gains the rule kinds, version 2 uses them, and each fixed check is written and unit-tested in `core`. Running: phase 7. |
 
 Already decided: case types are versioned YAML files checked against a JSON Schema, and a
@@ -35,43 +35,48 @@ documents only ([ADR 0012](../adr/0012-personal-data-posture.md)). The code stay
 may appear in a fixed check's name and code (it is a Romanian identifier, as a check), but nothing
 outside a case-type file may mention a car.
 
-## To settle in the working session (5.1)
+## Agreed in the working session (5.1)
 
-These are proposals, to be agreed or changed before any code.
+Recorded in [ADR 0032](../adr/0032-car-sale-seller-leaves-tax-records.md) (the process, its
+documents and checks) and [ADR 0033](../adr/0033-rule-format.md) (the rule format).
 
-**The legal facts the rules lean on, to confirm against the tax office's own pages:** the seller
-files within 30 days of the sale; the contract is form ITL 054, signed by both parties.
+**Legal facts, from secondary sources** (to confirm with a tax office): the seller files within
+30 days of the sale; the seller shows a tax attestation certificate with no local debts; how long
+the certificate is valid isn't settled; the contract's form number isn't confirmed.
 
-**Form fields for version 2.** Version 1 asks for the VIN, the plate, the date of sale and the
-price. Proposed: keep those four. Open: whether the tax office's process needs more from the
-applicant (for example the car's make and model, or the seller's address).
+**Documents:** the ID card, the sale contract and, new, the **tax attestation certificate** (its
+holder's name and CNP, the date issued, the total local debt).
 
-**Fixed checks (code, exact):**
+**Form fields:** version 1's four: VIN, plate, date of sale, price.
 
-| Check                   | On                                              | Why                                           |
-| ----------------------- | ----------------------------------------------- | --------------------------------------------- |
-| CNP is valid            | the ID card's CNP                               | its check digit and date of birth agree       |
-| ID valid on filing      | the ID card's expiry date                       | an expired ID can't be used at the tax office |
-| Seller is the applicant | the contract's seller CNP and the ID card's CNP | the person sending is the one who sold        |
-| Same name               | the contract's seller name and the ID card's    | allowing for order, case and diacritics       |
-| Same VIN                | the form's VIN and the contract's               |                                               |
-| Same price              | the form's price and the contract's             |                                               |
-| Same date               | the form's date of sale and the contract's      |                                               |
-| Buyer isn't the seller  | the contract's buyer and seller names           |                                               |
+**Fixed checks** (code, exact):
 
-**Model checks (plain language, each backed by evidence from the document):**
+| Check                       | On                                               | If it fails |
+| --------------------------- | ------------------------------------------------ | ----------- |
+| CNP is valid                | the ID card's CNP                                | reject      |
+| ID valid on filing          | the ID card's expiry date and today              | reject      |
+| Seller is the applicant     | the contract's seller CNP and the ID card's CNP  | reject      |
+| Same name                   | the contract's seller name and the ID card's     | reject      |
+| Same VIN, price and date    | the form's and the contract's                    | reject      |
+| Buyer isn't the seller      | the contract's buyer and seller names            | reject      |
+| Certificate is the seller's | the certificate's CNP and the ID card's CNP      | reject      |
+| No local debt               | the certificate's total debt is 0                | reject      |
+| Certificate recent          | issued at most 30 days before the sale (assumed) | admin       |
+| Filed in time               | the sale at most 30 days before today            | admin       |
 
-- The contract is form ITL 054, with the seller, the buyer, the car and the price filled in.
-- The contract is signed by both the seller and the buyer.
-- The ID card is the front of a Romanian identity card, with a photo.
+Names ignore case, spacing and diacritics; the same words in another order are "unsure", so an
+admin looks.
 
-**Escalation rules (when an admin decides):**
+**Model checks** (each answer quotes its evidence; if one fails, an admin decides): the contract
+names the seller, the buyer, the car and the price; it is signed by both parties; the ID card is
+the front of a Romanian identity card; the certificate is issued by a local tax office.
 
-- any model check answers "unsure", or a field can't be read;
-- the sale is more than 30 days old (late filing is possible, but a person should look);
-- the names agree only after allowing for order or diacritics, if we want a person to confirm.
+**Escalation:** any rule unsure; a field the agent couldn't read.
 
-**The rule format.** A first sketch, to be shaped together:
+**Outcome:** any `reject` failure rejects, with every reason; otherwise any `admin` failure or
+escalation goes to an admin; otherwise accepted.
+
+**The rule format:** grouped by kind, each fixed or model rule with `ifFails`:
 
 ```yaml
 rules:
@@ -79,17 +84,20 @@ rules:
     - id: seller-is-applicant
       check: same-text
       fields: [sale-contract.seller-cnp, id-card.cnp]
+      ifFails: reject
   model:
     - id: signed-by-both
       document: sale-contract
       question: Is the contract signed by both the seller and the buyer?
+      ifFails: admin
   escalate:
     - when: any-unsure
-    - when: { check: older-than-days, field: form.sold-on, days: 30 }
+    - when: field-not-read
 ```
 
-Fields are named `<document id>.<field id>`, or `form.<field id>`; every rule has an id, which
-the results, the audit log and the admin page refer to.
+Fields are named `<document id>.<field id>` or `form.<field id>`; every rule has an id, which the
+results, the audit log and the admin page refer to. The checks' exact names and arguments are
+settled in 5.3, with their code.
 
 ## Steps
 
@@ -102,6 +110,13 @@ and the buyer's registration as the options that lost) and **the rule format**. 
 questions on the process, the form fields and the rule format are closed.
 
 _You see:_ the ADRs, their index rows, and this plan's proposals replaced by what we agreed.
+
+**Done (2026-12-17).** [ADR 0032](../adr/0032-car-sale-seller-leaves-tax-records.md): the seller
+leaving the local tax records, with a third document, the tax attestation certificate; the legal
+facts come from secondary sources and are marked to confirm.
+[ADR 0033](../adr/0033-rule-format.md): rules grouped by kind, each saying whether its failure
+rejects or goes to an admin; "unsure" never rejects. The plan's open questions on the process,
+the form fields and the rule format are closed.
 
 ### 5.2 Rules in the schema
 

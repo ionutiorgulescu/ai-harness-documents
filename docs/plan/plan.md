@@ -48,6 +48,8 @@ was chosen and the trade-offs accepted. New decisions get an ADR in the same pul
 | AWS in code and tests | The AWS SDK v2 directly; tests run against a real LocalStack with a CI auth token.                                                                                        | [0029](../adr/0029-aws-sdk-and-localstack-in-tests.md)                                        |
 | Email from the API    | Brevo's SMTP relay, with the same login and key Keycloak uses.                                                                                                            | [0030](../adr/0030-api-email-over-brevo-smtp.md)                                              |
 | Sending twice         | An idempotency key from the form; a repeat gets the application already saved.                                                                                            | [0031](../adr/0031-idempotency-key-for-sending.md)                                            |
+| Car-sale process      | The seller leaving the local tax records: ID card, sale contract, tax attestation certificate.                                                                            | [0032](../adr/0032-car-sale-seller-leaves-tax-records.md)                                     |
+| Rule format           | Grouped by kind; each rule says whether its failure rejects or goes to an admin.                                                                                          | [0033](../adr/0033-rule-format.md)                                                            |
 
 ## 2. Case types
 
@@ -99,13 +101,12 @@ Decided:
 
 ## 4. Open questions
 
-- **Who applies, and to do what?** The applicant is the seller. In Romania the seller usually
-  declares the sale to the local tax office, and the buyer registers the car (transcriere).
-  Which process is this? The seller leaving the tax records
-  ([phase 5](phase-5-car-sale-rules.md)); its ADR comes in 5.1.
-- **Form fields and checks** for the car sale: phase 5.
+- ~~**Who applies, and to do what?**~~ The seller, leaving the local tax records
+  ([0032](../adr/0032-car-sale-seller-leaves-tax-records.md)).
+- ~~**Form fields and checks** for the car sale.~~ Version 1's four fields; the checks in
+  [0032](../adr/0032-car-sale-seller-leaves-tax-records.md).
 - **Format of case-type files:** YAML, against a JSON Schema ([phase 3](phase-3-case-types.md)).
-  The format of the rules inside them: phase 5.
+  The rules inside them: grouped by kind ([0033](../adr/0033-rule-format.md)).
 - ~~**Saving to Postgres and sending to SQS consistently.**~~ An outbox table
   ([0028](../adr/0028-outbox-for-messages-and-emails.md)).
 - ~~**Which email address gets notifications.**~~ The account's
