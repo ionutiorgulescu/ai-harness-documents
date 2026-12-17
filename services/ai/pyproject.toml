@@ -8,6 +8,7 @@ license = "MIT"
 requires-python = ">=3.14"
 classifiers = ["Private :: Do Not Upload"] # PyPI rejects uploads with this classifier
 dependencies = [
+    "anthropic>=2.21.0",
     "fastapi>=0.168.0",
     "httpx2>=2.18.1", # calls Ollama; FastAPI's TestClient sends its requests with it too
     "pillow>=13.0.0",

@@ -6,6 +6,7 @@ import random
 from collections.abc import Iterator, Sequence
 from datetime import date
 
+import anthropic
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
@@ -14,7 +15,12 @@ from PIL import Image
 from ai_gateway.app import create_app
 from ai_gateway.config import Settings
 from ai_gateway.reading.answers import UnusableAnswerError
-from ai_gateway.reading.providers import Fake, ProviderTooSlowError, ProviderUnavailableError
+from ai_gateway.reading.providers import (
+    Claude,
+    Fake,
+    ProviderTooSlowError,
+    ProviderUnavailableError,
+)
 from synthetic_documents import draw
 from synthetic_documents.cases import make
 from tests.support import LogLines
@@ -149,3 +155,34 @@ def test_values_never_reach_the_logs(client_with: TestClient, json_logs: LogLine
     logged = json.dumps(lines, ensure_ascii=False)
     for value in TRUTH.values():
         assert str(value) not in logged
+
+
+def test_a_reading_by_claude_names_the_model_that_answered() -> None:
+    cnp = TRUTH["cnp"]
+    answer = {"cnp": {"value": cnp, "evidence": f"CNP {cnp}", "page": 1}}
+    message = {
+        "id": "msg_test",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-sonnet-5-5",
+        "content": [{"type": "text", "text": json.dumps(answer)}],
+        "stop_reason": "end_turn",
+        "stop_sequence": None,
+        "usage": {"input_tokens": 3000, "output_tokens": 60},
+    }
+    sdk = anthropic.AsyncAnthropic(
+        api_key="sk-ant-test-not-a-real-key",
+        max_retries=0,
+        http_client=httpx2.AsyncClient(
+            transport=httpx2.MockTransport(lambda _request: httpx2.Response(200, json=message))
+        ),
+    )
+    app = create_app(Settings(ai_provider="fake"))
+    app.state.provider = Claude(sdk, "claude-sonnet-5-5")
+    with TestClient(app) as client:
+        body = send(client, id_card(), [ID_FIELDS[1]]).json()
+
+    assert body["provider"] == "claude"
+    assert body["model"] == "claude-sonnet-5-5"
+    assert body["modelVersion"] == "claude-sonnet-5-5"
+    assert body["fields"][0]["value"] == cnp

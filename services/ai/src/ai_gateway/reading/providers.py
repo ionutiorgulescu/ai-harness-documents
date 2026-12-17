@@ -1,4 +1,4 @@
-"""The models that read: Ollama on this machine, or a fake for tests (ADR 0035).
+"""The models that read: Ollama on this machine, the Claude API, or a fake for tests (ADR 0035).
 
 A provider gets the prompt and the page images and returns the model's text, with which model
 answered and what pins it. It never checks the answer: `answers` does, the same way for all.
@@ -10,12 +10,19 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
+import anthropic
 import httpx2
+from anthropic.types.beta import (
+    BetaContentBlockParam,
+    BetaImageBlockParam,
+    BetaTextBlockParam,
+    BetaUserMessageParam,
+)
 
 from ai_gateway.reading.answers import UnusableAnswerError
 from ai_gateway.reading.fields import FieldToRead
 
-ProviderName = Literal["ollama", "fake"]
+ProviderName = Literal["ollama", "claude", "fake"]
 
 
 class ProviderUnavailableError(Exception):
@@ -45,6 +52,9 @@ class Provider(Protocol):
     def name(self) -> ProviderName: ...
 
     async def ask(self, question: Question) -> Answer: ...
+
+    async def aclose(self) -> None:
+        """Close the provider's HTTP client, at shutdown."""
 
 
 class Ollama:
@@ -86,6 +96,9 @@ class Ollama:
             raise UnusableAnswerError("Ollama's answer has no text.")
         return Answer(text=content, model=self._model, model_version=await self._version())
 
+    async def aclose(self) -> None:
+        await self._client.aclose()
+
     async def _version(self) -> str:
         """The model's digest, as `ollama list` shows it: it changes when the model does."""
         if self._digest is None:
@@ -102,6 +115,72 @@ class Ollama:
             raise ProviderTooSlowError from error
         except httpx2.TransportError as error:
             raise ProviderUnavailableError("Ollama did not answer at its address.") from error
+
+
+class Claude:
+    """The Claude API, through Anthropic's SDK.
+
+    No temperature: the current models refuse one that isn't the default, so steadiness comes
+    from the prompt and the checks. Adaptive thinking at medium effort reads small print and
+    stamps carefully without the cost of high. If the model declines a document, the API
+    retries it on another model inside the same call (server-side fallback), and `modelVersion`
+    then names the model that answered.
+    """
+
+    MAX_TOKENS = 16_000  # thinking plus the JSON answer; a document's answer is a few hundred
+
+    def __init__(self, client: anthropic.AsyncAnthropic, model: str) -> None:
+        self._client = client
+        self._model = model
+
+    @property
+    def name(self) -> ProviderName:
+        return "claude"
+
+    async def ask(self, question: Question) -> Answer:
+        content: list[BetaContentBlockParam] = [
+            BetaImageBlockParam(
+                type="image",
+                source={
+                    "type": "base64",
+                    "media_type": "image/png",
+                    "data": base64.standard_b64encode(image).decode(),
+                },
+            )
+            for image in question.images
+        ]
+        content.append(BetaTextBlockParam(type="text", text=question.prompt))
+        try:
+            response = await self._client.beta.messages.create(
+                model=self._model,
+                max_tokens=self.MAX_TOKENS,
+                thinking={"type": "adaptive"},
+                output_config={"effort": "medium"},
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",
+                messages=[BetaUserMessageParam(role="user", content=content)],
+            )
+        except anthropic.APITimeoutError as error:
+            raise ProviderTooSlowError from error
+        except anthropic.APIConnectionError as error:
+            raise ProviderUnavailableError("The Claude API did not answer.") from error
+        except anthropic.AuthenticationError as error:
+            raise ProviderUnavailableError("The Claude API refused the key.") from error
+        except anthropic.APIStatusError as error:
+            # Rate limits and overload (429, 529, 5xx) after the SDK's own retries, or a request
+            # the API rejected (4xx). Only the status: the API's message may quote the request.
+            raise ProviderUnavailableError(
+                f"The Claude API answered {error.status_code}."
+            ) from error
+        if response.stop_reason == "refusal":
+            raise UnusableAnswerError("The model declined to read the document.")
+        if response.stop_reason == "max_tokens":
+            raise UnusableAnswerError("The answer was cut off.")
+        text = "".join(block.text for block in response.content if block.type == "text")
+        return Answer(text=text, model=self._model, model_version=response.model)
+
+    async def aclose(self) -> None:
+        await self._client.close()
 
 
 class Fake:
@@ -133,6 +212,9 @@ class Fake:
             raise self._error
         text = self._text if self._text is not None else _fenced(self._answer(question.fields))
         return Answer(text=text, model="fake", model_version="fake")
+
+    async def aclose(self) -> None:
+        pass
 
     def _answer(self, fields: Sequence[FieldToRead]) -> dict[str, object]:
         answer: dict[str, object] = {}

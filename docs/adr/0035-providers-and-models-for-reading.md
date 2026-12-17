@@ -59,7 +59,10 @@ synthetic, so the extra accuracy of Opus isn't worth twice the price here.
 - With the Claude provider, documents leave this machine. Only synthetic documents are used
   ([0012](0012-personal-data-posture.md)); with real data, the provider stays Ollama.
 - A Claude refusal or an unreachable provider is an error for that document, retried by the
-  worker, never a guess.
+  worker, never a guess. Before that, the API's server-side fallback retries a declined request
+  on another Claude model in the same call; the reading then records the model that answered.
+- Claude is called without a temperature (current models refuse one that isn't the default),
+  with adaptive thinking at medium effort.
 - The README says how to install Ollama and pull the model.
 
 ## Revisit when

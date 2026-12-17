@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from http import HTTPStatus
 
+import anthropic
 import httpx2
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -15,7 +16,7 @@ from ai_gateway.api import health, reading
 from ai_gateway.api.problems import problem
 from ai_gateway.config import Settings
 from ai_gateway.log import get_logger
-from ai_gateway.reading.providers import Fake, Ollama, Provider
+from ai_gateway.reading.providers import Claude, Fake, Ollama, Provider
 
 log = get_logger(__name__)
 
@@ -23,14 +24,10 @@ log = get_logger(__name__)
 def create_app(settings: Settings) -> FastAPI:
     """A factory instead of a module-level `app`, so tests build apps with their own settings."""
 
-    # One HTTP client for the life of the app, closed at shutdown (a NestJS provider with
-    # onApplicationShutdown). Built here, not at start-up, so a test can call the app directly.
-    client = httpx2.AsyncClient(
-        base_url=str(settings.ollama_url), timeout=settings.ai_read_timeout_seconds
-    )
-    provider: Provider = (
-        Ollama(client, settings.ollama_model) if settings.ai_provider == "ollama" else Fake()
-    )
+    # The provider holds one HTTP client for the life of the app, closed at shutdown (a NestJS
+    # provider with onApplicationShutdown). Built here, not at start-up, so a test can call the
+    # app directly.
+    provider = _provider(settings)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -40,10 +37,10 @@ def create_app(settings: Settings) -> FastAPI:
             "gateway started",
             version=ai_gateway.__version__,
             provider=settings.ai_provider,
-            model=settings.ollama_model if settings.ai_provider == "ollama" else "fake",
+            model=settings.model,
         )
         yield
-        await client.aclose()
+        await provider.aclose()
         log.info("gateway stopped")
 
     app = FastAPI(
@@ -76,3 +73,21 @@ def create_app(settings: Settings) -> FastAPI:
         )
 
     return app
+
+
+def _provider(settings: Settings) -> Provider:
+    timeout = settings.ai_read_timeout_seconds
+    match settings.ai_provider:
+        case "ollama":
+            client = httpx2.AsyncClient(base_url=str(settings.ollama_url), timeout=timeout)
+            return Ollama(client, settings.ollama_model)
+        case "claude":
+            assert settings.anthropic_api_key is not None  # noqa: S101 - Settings checks it
+            claude = anthropic.AsyncAnthropic(
+                api_key=settings.anthropic_api_key.get_secret_value(),
+                timeout=timeout,
+                max_retries=2,  # the SDK retries rate limits and overload, with backoff
+            )
+            return Claude(claude, settings.claude_model)
+        case "fake":
+            return Fake()

@@ -165,6 +165,19 @@ recorded answer, so CI needs no key.
 
 _You see:_ the same `curl`, answered by Claude, once you add a key to `.env`.
 
+**Done (2026-12-17).** `AI_PROVIDER=claude` reads through the Claude API with Anthropic's SDK, the
+same pages, prompt and checks as Ollama. The gateway won't start without `ANTHROPIC_API_KEY` when
+Claude is chosen, and the key never shows in logs or errors. Claude Sonnet 5.5 is called with
+adaptive thinking at medium effort and no temperature; a declined request is retried on another
+model by the API's server-side fallback, and `modelVersion` names the model that answered. A
+refusal or a cut-off answer is a 502, the API's errors a 503 (only the status is kept: the API's
+message may quote the request), and no answer in time a 504. Each provider now owns its HTTP
+client and closes it at shutdown.
+
+The tests run the SDK against answers shaped like the API's, returned by a mock transport, so
+neither CI nor a developer needs a key. Not yet tried against the real API: that needs a key in
+`.env`.
+
 ### 6.6 The worker in the API
 
 The API takes messages off the `applications` queue, loads the application and its case-type
