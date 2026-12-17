@@ -9,7 +9,8 @@ contract, both PDFs. The app is not tied to it: every process is a **case type**
 documents and other rules can be added later without changing the code.
 
 Status: phases 1 (the walking skeleton), 2 (login), 3 (case types), 4 (submitting an
-application) and 5 (rules for the car sale) done and merged; phase 6 (reading the documents) done, in review. Each phase is detailed and agreed before any code is written.
+application), 5 (rules for the car sale) and 6 (reading the documents) done and merged; phase 7
+(the agent applies the rules) planned. Each phase is detailed and agreed before any code is written.
 
 ## 1. Decisions so far
 
@@ -53,6 +54,8 @@ was chosen and the trade-offs accepted. New decisions get an ADR in the same pul
 | Reading documents     | A vision model reads the fields each case type lists, with evidence; values that don't fit are "not read".                                                                | [0034](../adr/0034-reading-documents-with-a-vision-model.md)                                  |
 | Reading models        | Ollama's `qwen3.5:9b` by default; Claude Sonnet 5.5 when switched on.                                                                                                     | [0035](../adr/0035-providers-and-models-for-reading.md)                                       |
 | Readings              | A worker in the API reads each application once and saves the readings; failures retry, then go to the dead-letter queue.                                                 | [0036](../adr/0036-readings-and-the-worker.md)                                                |
+| Reading status        | Applicants see received, then reading, then read.                                                                                                                         | [0037](../adr/0037-applicants-see-reading.md)                                                 |
+| Readings at rest      | Encrypted by the API with their own key, bound to their application and document.                                                                                         | [0038](../adr/0038-readings-encrypted-in-the-api.md)                                          |
 
 ## 2. Case types
 
@@ -95,7 +98,8 @@ Decided:
    [phase-6-reading-documents.md](phase-6-reading-documents.md).
 7. **The agent and its harness:** a worker reads from SQS, runs the case type's fixed and model
    checks, and decides: pass, reject or send to an admin. Every step goes to the audit log;
-   requests that keep failing go to the dead-letter queue.
+   requests that keep failing go to the dead-letter queue. Detailed in
+   [phase-7-applying-rules.md](phase-7-applying-rules.md).
 8. **Admin page:** applications waiting for review, the documents through short-lived links,
    approve or reject, an email to the applicant.
 9. **Applicant page:** their applications and the status of each.

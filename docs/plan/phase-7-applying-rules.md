@@ -1,0 +1,141 @@
+# Phase 7: the agent applies the rules
+
+Goal: **every application that has been read gets a decision: accepted, rejected or sent to an
+admin.** After the documents are read, the API runs the case type's rules on what was read and
+what the applicant typed: the fixed checks in code, the model checks through the gateway. It
+combines the results as [ADR 0033](../adr/0033-rule-format.md) says, records every step in an
+audit log, and tells the applicant.
+
+## Done when
+
+- The gateway has a check endpoint in its contract: a document and its questions go in; each
+  question comes back answered yes, no or unsure, with the text it is based on and its page.
+- The gateway answers with the same providers as reading: Ollama by default, the Claude API when
+  switched on, a fake provider in tests.
+- The fixed checks run on an application's readings and form values in `core`, without Spring: a
+  field that wasn't read is a result of its own, never a pass or a fail.
+- The outcome follows ADR 0033. Any `reject` failure rejects, with every reason. Otherwise, an
+  `admin` failure, an unsure result or a field that wasn't read sends the application to an admin.
+  Otherwise it is accepted.
+- The worker decides each application once, after reading it. A repeated message decides nothing
+  twice, and a message that keeps failing ends in the dead-letter queue.
+- Every step is in an insert-only audit log. Values and evidence are encrypted as readings are
+  ([ADR 0038](../adr/0038-readings-encrypted-in-the-api.md)).
+- The applicant sees checking, then accepted, rejected with the reasons, or with an admin. They get
+  an email through the outbox when the application is accepted or rejected.
+- The synthetic cases, sent from the browser and read by Ollama, mostly reach the outcome their
+  `values.json` expects.
+- CI covers all of it with fakes, so it needs neither Ollama nor a Claude key, and the phase pull
+  request is green.
+
+## Agreed for this phase
+
+| Topic          | Decision                                                                                                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| How it decides | **Code runs the rules.** A pipeline in the API: each fixed check, each model question, then ADR 0033's outcome. The harness adds timeouts, retries, deciding once and the audit log. |
+| Model checks   | **All of one document's questions at once.** `POST /check` takes a document and its questions and answers each in one model call: three calls for the car sale.                      |
+| Outcome        | **Status and email now.** Checking, then accepted, rejected (with the reasons) or with an admin. An email for accepted and rejected; "with an admin" is shown only on the page.      |
+| Audit log      | **Everything, evidence encrypted.** Each step: rule, verdict, model and timing, outcome. Values and evidence encrypted; ids, verdicts and reasons in plain columns.                  |
+
+Already decided: the rule format and how an outcome is reached ([ADR 0033](../adr/0033-rule-format.md));
+the gateway is stateless and the API owns the data ([ADR 0002](../adr/0002-stack-and-service-split.md));
+emails go through the outbox ([ADR 0028](../adr/0028-outbox-for-messages-and-emails.md)); the
+worker and its queue ([ADR 0036](../adr/0036-readings-and-the-worker.md)). The code stays
+generic: it runs whatever rules a case type holds, and nothing outside a case-type file and the
+synthetic documents mentions a car.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    Q[["SQS: applications"]] -->|"application id"| W[API worker]
+    W -->|"1. read, as in phase 6"| R[("Postgres: readings")]
+    W -->|"2. fixed checks"| C["core: rules"]
+    W -->|"3. POST /check: file + questions"| G[Model gateway]
+    G --> M{Provider}
+    W -->|"4. outcome, once"| D[("Postgres: decisions, audit log")]
+    W -->|"5. email"| O[("Outbox")]
+    Q -.->|"failed too often"| DLQ[["SQS: dead letters"]]
+```
+
+NestJS terms: the worker is the same queue consumer as in phase 6, with more steps after reading.
+The rules in `core` are plain functions with no framework, like a pure TypeScript module that a
+NestJS service imports and calls. The audit log is an append-only table: like an event log a
+NestJS app writes in the same transaction as its change, which nothing updates or deletes.
+
+## Steps
+
+Each step ends with something you can run or see. We stop after each one.
+
+### 7.1 Decisions on record
+
+ADRs for **the agent's pipeline**: code runs the rules, with an agent loop and a model-written
+summary as the options that lost. Also **model checks**: one call per document with all its
+questions, and what "unsure" means. Also **the decision and the audit log**: the statuses, the
+emails, deciding once, what is logged and what is encrypted.
+
+_You see:_ the ADRs and their index rows.
+
+### 7.2 The gateway's contract
+
+`POST /check` in `contracts/ai-gateway.openapi.yaml`. A document (the same multipart file part as
+`/read`) and one part per question go in. Each answer comes back as yes, no or unsure, with its
+evidence and page, plus the provider, model and timing. Errors are the same problem JSON as
+`/read`.
+
+_You see:_ the contract, linted, with examples.
+
+### 7.3 The gateway answers
+
+`/check` through Ollama, Claude and the fake provider, reusing the reading's pages and providers.
+An answer without evidence, or one that doesn't parse, is "unsure", never yes. Schemathesis runs
+against the new endpoint.
+
+_You see:_ the four car-sale questions answered on the `good` case's documents by `qwen3.5:9b`.
+
+### 7.4 The rules in `core`
+
+Running a case type's fixed rules on values (form fields, readings, today), and combining fixed
+results, model answers and escalations into an outcome as ADR 0033 says. All of it is plain Java,
+unit-tested case by case, with no Spring and no I/O.
+
+_You see:_ the tests: each rule passing, failing and not run because a field wasn't read, and
+each outcome.
+
+### 7.5 The worker decides
+
+After reading, the worker loads the readings, runs the fixed checks, sends each document's model
+questions to `/check`, and saves the decision and its audit steps once. It moves the status from
+read to checking to the outcome and writes the email to the outbox, in one transaction. A migration
+adds the decisions and audit tables and the new statuses, with insert-only grants.
+
+_You see:_ the worker's tests with a fake gateway: accepted, rejected and admin, a repeated message
+and a failing gateway.
+
+### 7.6 The applicant sees the outcome
+
+The contract's statuses, the web app's labels, and the rejection's reasons on the application's
+page. The two emails, accepted and rejected (with the reasons), in English.
+
+_You see:_ an application's page in each status, and the emails in your inbox.
+
+### 7.7 Everything together
+
+Each synthetic case sent from the browser and decided by Ollama. A dev command lists each case's
+outcome next to what its `values.json` expects.
+
+_You see:_ the ten cases and how many reached the outcome they should.
+
+### 7.8 Checks, CI and docs
+
+Every check, the README's status, the private notes, and the pull request.
+
+_You see:_ the pull request with CI green; then you merge.
+
+## To decide during this phase
+
+- **Re-deciding (7.5):** a case type's rules never change for an application, so a decision is
+  final. Whether an admin can ask for a re-run (after a model upgrade, for example) waits for
+  phase 8.
+- **Unsure from a fixed check (7.4):** `same-name` can be unsure (the same words in another
+  order). Whether other checks need that third answer comes up as each one is run on the cases.
