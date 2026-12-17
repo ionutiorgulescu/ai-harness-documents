@@ -50,6 +50,9 @@ was chosen and the trade-offs accepted. New decisions get an ADR in the same pul
 | Sending twice         | An idempotency key from the form; a repeat gets the application already saved.                                                                                            | [0031](../adr/0031-idempotency-key-for-sending.md)                                            |
 | Car-sale process      | The seller leaving the local tax records: ID card, sale contract, tax attestation certificate.                                                                            | [0032](../adr/0032-car-sale-seller-leaves-tax-records.md)                                     |
 | Rule format           | Grouped by kind; each rule says whether its failure rejects or goes to an admin.                                                                                          | [0033](../adr/0033-rule-format.md)                                                            |
+| Reading documents     | A vision model reads the fields each case type lists, with evidence; values that don't fit are "not read".                                                                | [0034](../adr/0034-reading-documents-with-a-vision-model.md)                                  |
+| Reading models        | Ollama's `qwen3.5:9b` by default; Claude Sonnet 5.5 when switched on.                                                                                                     | [0035](../adr/0035-providers-and-models-for-reading.md)                                       |
+| Readings              | A worker in the API reads each application once and saves the readings; failures retry, then go to the dead-letter queue.                                                 | [0036](../adr/0036-readings-and-the-worker.md)                                                |
 
 ## 2. Case types
 

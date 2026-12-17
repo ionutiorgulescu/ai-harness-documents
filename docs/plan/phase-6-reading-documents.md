@@ -75,6 +75,16 @@ dead-letter queue).
 
 _You see:_ the ADRs, their index rows, and the vision model pulled into Ollama.
 
+**Done (2026-12-17).** [ADR 0034](../adr/0034-reading-documents-with-a-vision-model.md): a vision
+model reads the fields a document lists, each with its evidence and page or "not read", and the
+gateway checks every value against its field. [ADR 0035](../adr/0035-providers-and-models-for-reading.md):
+Ollama's `qwen3.5:9b` by default and Claude Sonnet 5.5 when switched on. On a made-up SPECIMEN ID
+card, `qwen3.5:9b` read all five fields right in 4 to 7 seconds; `qwen3.8:27b` read them right too
+but took about 71 seconds and most of the Mac's memory. Ollama won't force JSON for either, so the
+gateway checks the answer itself. [ADR 0036](../adr/0036-readings-and-the-worker.md): a worker in
+the API reads each application once and saves the readings; a failure is retried by SQS, then goes
+to the dead-letter queue. `qwen3.5:9b` is pulled into Ollama.
+
 ### 6.2 The gateway's contract
 
 `POST /read` in `contracts/ai-gateway.openapi.yaml`: multipart, the file and the fields to read
