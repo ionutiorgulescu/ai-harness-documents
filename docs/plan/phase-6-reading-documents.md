@@ -138,6 +138,26 @@ Contract tests (Schemathesis) and unit tests.
 
 _You see:_ `curl` sending a generated ID card to the gateway, and its fields back, read locally.
 
+**Done (2026-12-17).** The gateway serves `POST /read`. A new package, `ai_gateway.reading`, holds
+the work without the web framework: `pages` judges a file by its first bytes and renders PDF pages
+at 150 dpi (pypdfium2), at most 2,000 pixels on the longest side; `answers` writes the prompt and
+takes the JSON out of the model's text; `fields` checks each value against its field (Romanian
+numbers such as "36.300 lei", dates written 30.11.2026, choices by value or label, da/nu), and a
+value without evidence or a page is "unclear". `providers` has Ollama (thinking off, temperature 0,
+the model's digest as its version) and a fake for tests. Only counts and timings are logged.
+
+What changed on the way: the `fields` part is sent once per field, as OpenAPI sends an array in
+multipart, and the file part is `application/octet-stream`, as the gateway judges files by their
+bytes. A repeated field id is read once and answered for each time it is listed, rather than
+refused. Errors raised before the route runs (a broken multipart body, a wrong method) are problem
+JSON too, with a 405's `Allow` header kept. Schemathesis now covers `/read` with the fake provider;
+`schemathesis.toml` lets 413, 415 and 422 count as answers to a schema-valid file, which a schema
+can't tell apart.
+
+With `qwen3.5:9b`, the `good` case's three documents read correctly, 15 fields in 4–17 seconds
+each, the blurry ID card too. The ID card's name comes back as printed, surname first: comparing
+names is left to the checks (phase 7).
+
 ### 6.5 The Claude adapter
 
 The same prompt and checks through the Claude API, switched on by configuration. Its tests use a

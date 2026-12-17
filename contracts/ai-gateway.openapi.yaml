@@ -68,7 +68,8 @@ paths:
               $ref: '#/components/schemas/ReadRequest'
             encoding:
               file:
-                contentType: application/pdf, image/jpeg, image/png
+                # Any type may be sent: the gateway judges the file by its first bytes.
+                contentType: application/octet-stream
               fields:
                 contentType: application/json
       responses:
@@ -180,12 +181,18 @@ components:
         file:
           type: string
           contentMediaType: application/octet-stream
-          description: The document as it was uploaded, at most 25 MB and 10 pages.
+          description: |
+            The document as it was uploaded: a PDF, a JPEG or a PNG, judged by its first bytes, at
+            most 25 MB and 10 pages.
         fields:
           type: array
           minItems: 1
           maxItems: 50
-          description: The fields to read, as the document's case type lists them. Ids are unique.
+          description: |
+            The fields to read, as the document's case type lists them. A repeated id is read
+            once and answered for each time it is listed. As
+            OpenAPI sends an array in multipart/form-data: one `fields` part per field, each a
+            JSON object.
           items:
             $ref: '#/components/schemas/FieldToRead'
 

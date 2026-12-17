@@ -9,13 +9,14 @@ Same rules as every service in this repository:
 - Error messages never contain the offending values, so a secret can't leak into logs.
 - The result is immutable.
 
-The model provider settings (Ollama or the Claude API, ADR 0003) are added in phase 6.
+The provider that reads documents is chosen here (ADR 0035): Ollama by default, or a fake for
+tests; the Claude API comes in step 6.5.
 """
 
 import logging
 from typing import Annotated, Literal
 
-from pydantic import Field, ValidationError
+from pydantic import AnyHttpUrl, Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Port = Annotated[int, Field(ge=1, le=65_535)]
@@ -49,6 +50,11 @@ class Settings(BaseSettings):
 
     ai_gateway_host: str = Field(default="127.0.0.1", min_length=1)
     ai_gateway_port: Port = 8101
+
+    ai_provider: Literal["ollama", "fake"] = "ollama"
+    ollama_url: AnyHttpUrl = AnyHttpUrl("http://127.0.0.1:11434")
+    ollama_model: str = Field(default="qwen3.5:9b", min_length=1)
+    ai_read_timeout_seconds: int = Field(default=120, ge=1, le=600)
 
     @property
     def python_log_level(self) -> int:
