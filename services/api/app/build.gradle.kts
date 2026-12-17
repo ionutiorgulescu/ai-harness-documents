@@ -83,6 +83,8 @@ tasks.processResources {
 // The API contract is on the test classpath, so ApiContract can check real responses against it.
 tasks.processTestResources {
     from(rootDir.resolve("../../contracts/api.openapi.yaml")) { into("contracts") }
+    // The gateway's contract: the fake gateway checks the API's requests against it.
+    from(rootDir.resolve("../../contracts/ai-gateway.openapi.yaml")) { into("contracts") }
     // The case-type examples the TypeScript check also runs: both sides must report them alike.
     from(rootDir.resolve("../../contracts/examples/case-types")) { into("examples/case-types") }
     // The same realm files as infra/docker-compose.yml, for the Keycloak the tests start.

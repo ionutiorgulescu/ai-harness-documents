@@ -51,8 +51,8 @@ once makes a repeated message harmless, which at-least-once delivery requires.
 
 ## Trade-offs accepted
 
-- Readings hold personal data in Postgres (names, CNPs): encrypting those columns and how long
-  they are kept are phase 10's.
+- Readings hold personal data in Postgres (names, CNPs): how long they are kept is phase 10's.
+  They are encrypted from the start ([0038](0038-readings-encrypted-in-the-api.md)).
 - An application whose message reaches the dead-letter queue stays unread until someone replays
   it; the admin page (phase 8) will show those.
 
@@ -61,7 +61,7 @@ once makes a repeated message harmless, which at-least-once delivery requires.
 - A table for readings, written only by the worker, read by phase 7 and later by the admin page.
 - The worker's own settings: how many messages and documents at once, the gateway's address and
   time limit.
-- Whether applicants see a "reading" status is decided when the worker is built (6.6).
+- Applicants see a "reading" status ([0037](0037-applicants-see-reading.md)).
 
 ## Revisit when
 

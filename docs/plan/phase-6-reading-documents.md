@@ -188,6 +188,29 @@ is skipped. Testcontainers tests with LocalStack and the gateway's fake provider
 _You see:_ a test sending an application and finding its readings, and a failing gateway sending
 the message to the dead-letter queue.
 
+**Done (2026-12-17).** Two decisions first: applicants see `received`, then `reading`, then `read`
+([ADR 0037](../adr/0037-applicants-see-reading.md)), and what was read is encrypted by the API
+before it is saved ([ADR 0038](../adr/0038-readings-encrypted-in-the-api.md)), not in phase 10.
+
+`ReadingWorker` takes messages off the `applications` queue, loads the application and its
+case-type version, and sends each document with fields to the gateway, "today" in a date limit
+becoming the day it was sent in Bucharest. Each reading is saved as it comes, rather than all in one
+transaction, so a failure on the third document doesn't read the first two again; the database
+keeps one reading per document. The message is deleted once every document is read. A taken
+message stays hidden for 15 minutes, set on each receive, longer than an application can take.
+Documents are read two at a time.
+
+V6 adds `readings`, whose per-field results are one AES-256-GCM value with its own key
+(`READINGS_ENCRYPTION_KEY`) and the application and document ids as associated data; the counts,
+model and timings stay plain. The app's role may change an application's `status` and no other
+column, and may not change or delete a reading. The contract and the web app have the two new
+statuses.
+
+The tests use a fake gateway, a small HTTP server in the test run that checks each request and
+answer against the gateway's contract. They cover three documents read and saved encrypted (the CNP
+absent from the row, a reading refusing to open as another document's), a repeated message reading
+nothing again, and a gateway answering 503 until SQS moves the message to the dead-letter queue.
+
 ### 6.7 Trying it end to end
 
 The gateway runs next to the API locally (the gateway on this Mac, reaching Ollama on the host).

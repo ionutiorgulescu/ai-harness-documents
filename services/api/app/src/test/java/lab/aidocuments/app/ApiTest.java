@@ -38,6 +38,7 @@ abstract class ApiTest {
         TestDatabase.register(registry);
         TestKeycloak.register(registry);
         TestLocalStack.register(registry);
+        TestGateway.register(registry);
     }
 
     static Clock clock() {

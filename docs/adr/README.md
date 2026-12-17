@@ -42,3 +42,5 @@ New ADRs copy [`template.md`](template.md); superseded ADRs are kept and marked.
 | [0034](0034-reading-documents-with-a-vision-model.md) | Documents are read by a vision model, field by field, with evidence                       | Accepted |
 | [0035](0035-providers-and-models-for-reading.md)      | Reading through Ollama's qwen3.5:9b by default, or Claude Sonnet 5.5                      | Accepted |
 | [0036](0036-readings-and-the-worker.md)               | A worker in the API reads each application once and saves the readings                    | Accepted |
+| [0037](0037-applicants-see-reading.md)                | Applicants see their documents being read                                                 | Accepted |
+| [0038](0038-readings-encrypted-in-the-api.md)         | Readings are encrypted by the API before they are saved                                   | Accepted |

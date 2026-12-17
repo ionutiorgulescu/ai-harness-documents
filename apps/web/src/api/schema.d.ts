@@ -498,11 +498,12 @@ export interface components {
             [key: string]: string | number | boolean;
         };
         /**
-         * @description Where the application is. `received`: stored, waiting for the agent. More statuses come
-         *     with the agent (phase 7).
+         * @description Where the application is (ADR 0037). `received`: stored, waiting to be read. `reading`: its
+         *     documents are being read. `read`: every document is read; checking it comes next. More
+         *     statuses come with the agent (phase 7).
          * @enum {string}
          */
-        ApplicationStatus: "received";
+        ApplicationStatus: "received" | "reading" | "read";
         /** @description The case type and version an application was sent with. */
         ApplicationCaseType: {
             id: components["schemas"]["CaseTypeId"];

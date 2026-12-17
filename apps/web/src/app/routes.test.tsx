@@ -364,7 +364,7 @@ describe('an application', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Sell a car' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Received: we’re checking it')).toBeInTheDocument();
+    expect(screen.getByText('Received')).toBeInTheDocument();
     expect(screen.getByRole('rowheader', { name: 'Price' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: '25000' })).toBeInTheDocument();
     expect(screen.getByText(/Your identity card/)).toBeInTheDocument();
