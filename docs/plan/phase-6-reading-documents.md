@@ -240,16 +240,19 @@ Every check, the README's status, the private notes, and the pull request.
 
 _You see:_ the pull request with CI green; then you merge.
 
-## To decide during this phase
+**Done (2026-12-17).** The README describes phase 6: installing Ollama and its model, the gateway
+in Compose, making synthetic documents and comparing readings. CI needed no change: the gateway's
+tests use its fake provider, the API's tests a fake gateway checked against the gateway's contract,
+and the Compose file, with the gateway's service, was already validated. Every check passes
+locally; the pull request's CI is the last check.
 
-These come up as we reach the step; I'll ask, and each answer gets an ADR if it shapes the
-system.
+## Decided during this phase
 
-- **The Claude API key (6.5):** you add it to `.env` yourself, or we leave Claude switched off
-  and test it with recorded answers only. Only synthetic documents are ever sent.
-- **What the applicant sees (6.6):** the status stays `received` while the documents are read, or
-  a new status such as `reading` appears on their page now.
-- **Readings and personal data (6.6):** readings hold CNPs and names in Postgres; encryption of
-  those columns waits for phase 10, or starts now. Values never go to the logs either way.
-- **Running the gateway locally (6.7):** in Docker Compose, reaching Ollama on the host, or as a
-  plain process, as the API runs.
+- **The Claude API key (6.5):** you add it to `.env` yourself when you want Claude; the tests use
+  answers in the API's shape, so neither CI nor a developer needs one. Only synthetic documents
+  are ever sent to Claude ([ADR 0035](../adr/0035-providers-and-models-for-reading.md)).
+- **What the applicant sees (6.6):** `received`, then `reading`, then `read`
+  ([ADR 0037](../adr/0037-applicants-see-reading.md)).
+- **Readings and personal data (6.6):** encrypted by the API from the start, with their own key
+  ([ADR 0038](../adr/0038-readings-encrypted-in-the-api.md)).
+- **Running the gateway locally (6.7):** in Docker Compose, reaching Ollama on the host.
