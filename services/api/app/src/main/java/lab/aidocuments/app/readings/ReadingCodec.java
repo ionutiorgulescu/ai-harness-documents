@@ -10,6 +10,7 @@ import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -31,8 +32,14 @@ public class ReadingCodec {
     private final SecretKey key;
     private final SecureRandom random = new SecureRandom();
 
+    @Autowired
     ReadingCodec(ReadingProperties settings) {
-        byte[] bytes = Base64.getDecoder().decode(settings.encryptionKey());
+        this(settings.encryptionKey());
+    }
+
+    /** With a key given directly: for tools outside the running app (CompareReadings). */
+    public ReadingCodec(String base64Key) {
+        byte[] bytes = Base64.getDecoder().decode(base64Key);
         if (bytes.length != KEY_BYTES) {
             throw new IllegalArgumentException("The readings key must be 32 bytes, base64-encoded");
         }

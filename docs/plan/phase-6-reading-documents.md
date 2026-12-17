@@ -219,6 +219,21 @@ Postgres, compared with the generated values.
 
 _You see:_ your application's readings, and how many were right.
 
+**Done (2026-12-17).** The gateway runs in Docker Compose (`ai-gateway`, built from `services/ai`
+by `pnpm infra:up`) and reaches Ollama on the host through `host.docker.internal`; the API still
+runs as a process and finds it on port 8101. `pnpm readings:compare "<case folder> [id]"` decrypts
+an application's readings with the API's own code and compares each field with the case's
+`values.json`. It is a dev command in the API's test sources, never in the jar. It prints values
+only when every uploaded file is the case's own synthetic file, by SHA-256; for any other
+application it prints field ids and verdicts only, so real data never reaches a terminal.
+
+The `good` case, sent from the browser and read by `qwen3.5:9b`: 15 fields, 14 right and the ID
+card's name right but written surname first, in 14 to 32 seconds per document. Documents shaped as
+real applicants will send them went through the same way, read on this machine only: 14 of 15
+fields found, which only phase 7's rules and an admin can judge, as nothing knows their right
+answers. Messages left on the queue for applications that no longer exist go to the
+dead-letter queue after their fifth try, as designed.
+
 ### 6.8 Checks, CI and docs
 
 Every check, the README's status, the private notes, and the pull request.
