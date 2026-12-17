@@ -1,0 +1,148 @@
+# Phase 6: reading the documents
+
+Goal: **every document of a new application is read, and what was read is saved.** The API takes
+the application's message off the queue, sends each document to the model gateway with the fields
+its case type asks for, and saves each field's value with the text it was read from, or "not
+read". Nothing judges the readings yet: the rules run in phase 7, on what this phase saves.
+
+## Done when
+
+- The gateway has a read endpoint in its contract: a file and the fields to read in, each field's
+  value, its evidence (the text it was read from, and the page) or "not read" out.
+- The gateway reads with a vision model, through one of two providers chosen by configuration:
+  **Ollama** (local, the default, so documents stay on this machine) or the **Claude API** (on
+  when a key is set in `.env`). The harness never knows which one answered, except from the
+  recorded metadata ([ADR 0003](../adr/0003-switchable-model-provider.md)).
+- A value that doesn't fit its field (a CNP that isn't 13 digits, a date that isn't a date) is
+  "not read", never saved as if it were right.
+- A script makes **synthetic documents** for the car sale, each stamped SPECIMEN, with made-up
+  people and the values each one holds, so a reading can be compared with the truth.
+- The API's worker takes each application's message off SQS, reads every document through the
+  gateway and saves the readings in Postgres, once: a repeated message reads nothing twice. A
+  message that keeps failing ends in the dead-letter queue ([ADR 0007](../adr/0007-sqs-queue-with-dead-letter-queue.md)).
+- Sent from the browser with generated documents, an application's readings are in Postgres and
+  mostly right, read locally by Ollama.
+- CI covers all of it with a fake provider, so it needs neither Ollama nor a Claude key, and the
+  phase pull request is green.
+
+## Agreed for this phase
+
+| Topic          | Decision                                                                                                                                                                           |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How to read    | **A vision model.** The gateway turns each PDF page into an image and asks for exactly the fields the case type lists, as JSON, each with the text it saw and its page.            |
+| Providers      | **Both, Ollama by default.** Ollama with a local vision model is the default; the Claude API is switched on by a key in `.env`. Tests use a fake provider.                         |
+| Scope          | **The worker reads and saves.** The API consumes the SQS message, sends each document to the gateway and saves the readings. Phase 7 adds the rules on top of saved readings.      |
+| Test documents | **Generated, marked SPECIMEN.** A script makes PDFs and images from templates with made-up people (valid synthetic CNPs), stamped SPECIMEN and not copying any real card's design. |
+
+Already decided: the gateway is stateless and the Java service owns S3, SQS and Postgres
+([ADR 0002](../adr/0002-stack-and-service-split.md)), so the API sends the file's bytes to the
+gateway; contract-first APIs ([ADR 0017](../adr/0017-contract-first-apis.md)); synthetic documents
+only ([ADR 0012](../adr/0012-personal-data-posture.md)); the queue message holds only the
+application's id ([ADR 0028](../adr/0028-outbox-for-messages-and-emails.md)). The code stays
+generic: the gateway and the worker read whatever fields a case type lists, and nothing outside a
+case-type file and the synthetic-document templates mentions a car.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    Q[["SQS: applications"]] -->|"application id"| W[API worker]
+    W -->|"the version's documents and fields"| CT[Case types]
+    W -->|"each file"| S3[("S3: documents")]
+    W -->|"POST /read: file + fields"| G[Model gateway]
+    G -->|"pages as images"| M{Provider}
+    M --> O[Ollama, local]
+    M --> C[Claude API]
+    W -->|"readings, once"| P[("Postgres: readings")]
+    Q -.->|"failed too often"| D[["SQS: dead letters"]]
+```
+
+NestJS terms: the worker is an SQS consumer, like a BullMQ processor or a `@nestjs/microservices`
+transport, that acknowledges a message only after its work is saved; the gateway's providers are
+one interface with two implementations, chosen by a `ConfigModule` factory provider.
+
+## Steps
+
+Each step ends with something you can run or see. We stop after each one.
+
+### 6.1 Decisions on record
+
+ADRs for **reading with a vision model** (OCR then a model, and OCR with code, as the options that
+lost), **the providers and their models** (which Ollama vision model fits this Mac's 24 GB, and
+which Claude model, both checked against the version policy and tried on one synthetic page), and
+**the readings and the worker** (what is saved per field, reading once, retries and the
+dead-letter queue).
+
+_You see:_ the ADRs, their index rows, and the vision model pulled into Ollama.
+
+### 6.2 The gateway's contract
+
+`POST /read` in `contracts/ai-gateway.openapi.yaml`: multipart, the file and the fields to read
+(id, label, type and its limits, from the case type). The answer: per field, a value with its
+evidence and page, or "not read" with why; plus the provider, the model and how long it took.
+Errors as RFC 9457 problems: a file that isn't a PDF or an image, too many pages, the provider
+unreachable.
+
+_You see:_ the contract, linted, with examples.
+
+### 6.3 Synthetic documents
+
+A script that makes the car sale's three documents for made-up people: an identity card image, a
+sale contract PDF and a tax certificate PDF, each stamped SPECIMEN, with a JSON file of the values
+each holds. A seed makes the same set every time; some sets are wrong on purpose (another price,
+an expired card), for phase 7 and the evals in phase 11.
+
+_You see:_ a set of generated documents to open, and their values.
+
+### 6.4 The gateway reads, through Ollama
+
+Pages turned into images, one prompt built from the fields, the answer parsed and each value
+checked against its field's type and limits. The Ollama adapter, and a fake provider for tests.
+Contract tests (Schemathesis) and unit tests.
+
+_You see:_ `curl` sending a generated ID card to the gateway, and its fields back, read locally.
+
+### 6.5 The Claude adapter
+
+The same prompt and checks through the Claude API, switched on by configuration. Its tests use a
+recorded answer, so CI needs no key.
+
+_You see:_ the same `curl`, answered by Claude, once you add a key to `.env`.
+
+### 6.6 The worker in the API
+
+The API takes messages off the `applications` queue, loads the application and its case-type
+version, reads each document from S3, sends it to the gateway and saves the readings in one
+transaction. A message is deleted only after its readings are saved; an application already read
+is skipped. Testcontainers tests with LocalStack and the gateway's fake provider.
+
+_You see:_ a test sending an application and finding its readings, and a failing gateway sending
+the message to the dead-letter queue.
+
+### 6.7 Trying it end to end
+
+The gateway runs next to the API locally (the gateway on this Mac, reaching Ollama on the host).
+You send an application from the browser with generated documents; its readings appear in
+Postgres, compared with the generated values.
+
+_You see:_ your application's readings, and how many were right.
+
+### 6.8 Checks, CI and docs
+
+Every check, the README's status, the private notes, and the pull request.
+
+_You see:_ the pull request with CI green; then you merge.
+
+## To decide during this phase
+
+These come up as we reach the step; I'll ask, and each answer gets an ADR if it shapes the
+system.
+
+- **The Claude API key (6.5):** you add it to `.env` yourself, or we leave Claude switched off
+  and test it with recorded answers only. Only synthetic documents are ever sent.
+- **What the applicant sees (6.6):** the status stays `received` while the documents are read, or
+  a new status such as `reading` appears on their page now.
+- **Readings and personal data (6.6):** readings hold CNPs and names in Postgres; encryption of
+  those columns waits for phase 10, or starts now. Values never go to the logs either way.
+- **Running the gateway locally (6.7):** in Docker Compose, reaching Ollama on the host, or as a
+  plain process, as the API runs.

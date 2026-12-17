@@ -8,8 +8,8 @@ The first process is a **car sale (seller side)**: a Romanian ID document and a 
 contract, both PDFs. The app is not tied to it: every process is a **case type**, so other
 documents and other rules can be added later without changing the code.
 
-Status: phases 1 (the walking skeleton), 2 (login), 3 (case types) and 4 (submitting an
-application) done and merged; phase 5 (rules for the car sale) done, in review. Each phase is detailed and agreed before any code is written.
+Status: phases 1 (the walking skeleton), 2 (login), 3 (case types), 4 (submitting an
+application) and 5 (rules for the car sale) done and merged; phase 6 (reading the documents) planned. Each phase is detailed and agreed before any code is written.
 
 ## 1. Decisions so far
 
@@ -87,8 +87,9 @@ Decided:
 5. **Rules for the car sale:** a working session to decide the form fields and the checks for
    the ID card and the contract, written into the car-sale case type. Detailed in
    [phase-5-car-sale-rules.md](phase-5-car-sale-rules.md).
-6. **Reading the documents:** text and fields pulled out of the PDFs through the gateway (OCR or
-   a vision model), driven by the fields the case type asks for.
+6. **Reading the documents:** the fields each case type asks for, read from the documents by a
+   vision model through the gateway (Ollama or the Claude API), and saved. Detailed in
+   [phase-6-reading-documents.md](phase-6-reading-documents.md).
 7. **The agent and its harness:** a worker reads from SQS, runs the case type's fixed and model
    checks, and decides: pass, reject or send to an admin. Every step goes to the audit log;
    requests that keep failing go to the dead-letter queue.
