@@ -8,8 +8,8 @@ The first process is a **car sale (seller side)**: a Romanian ID document and a 
 contract, both PDFs. The app is not tied to it: every process is a **case type**, so other
 documents and other rules can be added later without changing the code.
 
-Status: phases 1 (the walking skeleton), 2 (login), 3 (case types) and 4 (submitting an
-application) done and merged; phase 5 (rules for the car sale) done, in review. Each phase is detailed and agreed before any code is written.
+Status: phases 1 (the walking skeleton), 2 (login), 3 (case types), 4 (submitting an
+application) and 5 (rules for the car sale) done and merged; phase 6 (reading the documents) done, in review. Each phase is detailed and agreed before any code is written.
 
 ## 1. Decisions so far
 
@@ -50,6 +50,9 @@ was chosen and the trade-offs accepted. New decisions get an ADR in the same pul
 | Sending twice         | An idempotency key from the form; a repeat gets the application already saved.                                                                                            | [0031](../adr/0031-idempotency-key-for-sending.md)                                            |
 | Car-sale process      | The seller leaving the local tax records: ID card, sale contract, tax attestation certificate.                                                                            | [0032](../adr/0032-car-sale-seller-leaves-tax-records.md)                                     |
 | Rule format           | Grouped by kind; each rule says whether its failure rejects or goes to an admin.                                                                                          | [0033](../adr/0033-rule-format.md)                                                            |
+| Reading documents     | A vision model reads the fields each case type lists, with evidence; values that don't fit are "not read".                                                                | [0034](../adr/0034-reading-documents-with-a-vision-model.md)                                  |
+| Reading models        | Ollama's `qwen3.5:9b` by default; Claude Sonnet 5.5 when switched on.                                                                                                     | [0035](../adr/0035-providers-and-models-for-reading.md)                                       |
+| Readings              | A worker in the API reads each application once and saves the readings; failures retry, then go to the dead-letter queue.                                                 | [0036](../adr/0036-readings-and-the-worker.md)                                                |
 
 ## 2. Case types
 
@@ -87,8 +90,9 @@ Decided:
 5. **Rules for the car sale:** a working session to decide the form fields and the checks for
    the ID card and the contract, written into the car-sale case type. Detailed in
    [phase-5-car-sale-rules.md](phase-5-car-sale-rules.md).
-6. **Reading the documents:** text and fields pulled out of the PDFs through the gateway (OCR or
-   a vision model), driven by the fields the case type asks for.
+6. **Reading the documents:** the fields each case type asks for, read from the documents by a
+   vision model through the gateway (Ollama or the Claude API), and saved. Detailed in
+   [phase-6-reading-documents.md](phase-6-reading-documents.md).
 7. **The agent and its harness:** a worker reads from SQS, runs the case type's fixed and model
    checks, and decides: pass, reject or send to an admin. Every step goes to the audit log;
    requests that keep failing go to the dead-letter queue.

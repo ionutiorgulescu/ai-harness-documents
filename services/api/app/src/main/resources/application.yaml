@@ -85,6 +85,23 @@ documents:
     first-retry-after: 10s
     longest-retry-after: 10m
     scheduled: true # the tests turn it off and run passes themselves
+  # Reading applications (ADR 0036): the worker takes messages off the queue and sends each
+  # document to the model gateway (services/ai).
+  reading:
+    gateway-url: http://${AI_GATEWAY_HOST:127.0.0.1}:${AI_GATEWAY_PORT:8101}
+    gateway-timeout: 5m # more than the gateway gives its model (AI_READ_TIMEOUT_SECONDS)
+    poll-every: 2s
+    wait-time: 10s # SQS long polling: a look waits up to this long for a message
+    messages-at-once: 1 # a local model reads one application at a time well enough
+    documents-at-once: 2
+    # Longer than reading an application can take (3 documents, 2 at once, 5 minutes each at
+    # worst), or the message shows again and a second look reads it too.
+    visibility-timeout: 15m
+    # Encrypts what was read (ADR 0038). The default is public, for local development only:
+    # anywhere else, set READINGS_ENCRYPTION_KEY to `openssl rand -base64 32`. A new key makes
+    # every saved reading unreadable.
+    encryption-key: ${READINGS_ENCRYPTION_KEY:E6knJEHT2U9CZGq93hssKoXaPpuRRK4ygQtz9SfKOos=}
+    scheduled: true # the tests turn it off and run looks themselves
   # Emails (ADR 0010): the sender, verified in Brevo.
   emails:
     from: ${EMAIL_FROM:no-reply@example.test}

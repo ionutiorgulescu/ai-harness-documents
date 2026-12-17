@@ -17,7 +17,8 @@ from ai_gateway.config import Settings
 CONTRACT = Path(__file__).parents[4] / "contracts" / "ai-gateway.openapi.yaml"
 
 schema = schemathesis.openapi.from_path(CONTRACT)
-schema.app = create_app(Settings())
+# The fake provider: contract tests never reach a model.
+schema.app = create_app(Settings(ai_provider="fake"))
 
 
 @schema.parametrize()
@@ -32,7 +33,7 @@ def test_every_route_is_in_the_contract() -> None:
     FastAPI still builds its own description of the routes (only serving it is turned off), so
     it is compared with the hand-written one.
     """
-    served = create_app(Settings()).openapi()["paths"]
+    served = create_app(Settings(ai_provider="fake")).openapi()["paths"]
     written = schema.raw_schema["paths"]
     assert {path: sorted(served[path]) for path in served} == {
         path: sorted(written[path]) for path in written

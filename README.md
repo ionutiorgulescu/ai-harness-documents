@@ -52,27 +52,29 @@ Why each part is there, and what was traded off: [architecture decisions](docs/a
 
 ## Status
 
-**Phase 5 of 11, the car sale's rules.** The car sale now says what the agent must check:
+**Phase 6 of 11, reading the documents.** Each application's documents are now read by a vision
+model, field by field:
 
-- The process is settled: the seller takes the sold car off their local tax records, with their
-  ID card, the signed sale contract and a tax attestation certificate
-  ([0032](docs/adr/0032-car-sale-seller-leaves-tax-records.md)). The legal facts come from
-  secondary sources and are marked to confirm.
-- Case types carry rules of three kinds, grouped in the file: fixed checks run in code, model
-  checks the model answers with evidence, and escalations to an admin. Each rule says whether its
-  failure rejects the application (with a reason for the applicant) or goes to an admin
-  ([0033](docs/adr/0033-rule-format.md)).
-- The fixed checks are plain functions in the API's core (a CNP's check digit, names compared
-  without case or diacritics, dates within a number of days, ...). The API refuses to start on a
-  rule that names a check, field or document that doesn't exist, or gives a check the wrong kind
-  of value.
-- [Version 2 of the car sale](case-types/car-sale/2.yaml) asks for the three documents and holds
-  its 18 rules; applications sent under version 1 keep it.
+- The model gateway's `POST /read` takes a document and the fields to read, renders its pages to
+  images, asks the model once, and checks every value against its field: each comes back with the
+  text it was read from and its page, or as "not read" with why
+  ([0034](docs/adr/0034-reading-documents-with-a-vision-model.md)).
+- Ollama's `qwen3.5:9b` reads on this machine by default; Claude Sonnet 5.5 reads when it is
+  switched on with a key ([0035](docs/adr/0035-providers-and-models-for-reading.md)).
+- A worker in the API takes each application off the queue, sends its documents to the gateway
+  and saves one reading per document, read once; a message that keeps failing ends in the
+  dead-letter queue ([0036](docs/adr/0036-readings-and-the-worker.md)). Applicants see their
+  application go from received to reading to read
+  ([0037](docs/adr/0037-applicants-see-reading.md)).
+- What was read is encrypted by the API before it is saved, with its own key
+  ([0038](docs/adr/0038-readings-encrypted-in-the-api.md)).
+- Synthetic documents, stamped SPECIMEN, are generated with the values they hold, so a reading can
+  be compared with the truth: the "good" case's 15 fields all came back right, one name in another
+  word order.
 
-Phase 4 let applicants send an application (uploads to encrypted S3, an outbox for the queue
-message and the email, an idempotency key); phase 3 made each process a versioned file; phase 2
-added login. Nothing runs the rules yet: next, the documents are read (phase 6), then the agent
-applies the rules (phase 7). The full list is in the [plan](docs/plan/plan.md).
+Phase 5 wrote the car sale's rules; phase 4 let applicants send an application; phase 3 made each
+process a versioned file; phase 2 added login. Next, the agent applies the rules to the readings
+(phase 7). The full list is in the [plan](docs/plan/plan.md).
 
 ## Case types
 
@@ -103,17 +105,37 @@ yes-or-no question about one document. Both say `ifFails: reject` or `ifFails: a
 [`FixedChecks.java`](services/api/core/src/main/java/lab/aidocuments/core/rules/FixedChecks.java);
 a new kind of check is new code there, a new combination is only a new version of the file.
 
+## Reading documents
+
+The worker reads every application sent, through the model gateway, which runs in Docker Compose
+and asks Ollama on the host by default. To read with Claude instead, set `AI_PROVIDER=claude` and
+`ANTHROPIC_API_KEY` in `.env`, then `pnpm infra:up`: documents then leave this machine, so only
+synthetic ones may be sent.
+
+To see how well a model reads:
+
+```bash
+pnpm documents:make                      # synthetic cases in .local/synthetic-documents/
+# send one case from the web app: its form values are in the case's values.json
+pnpm readings:compare ".local/synthetic-documents/good"
+```
+
+`readings:compare` decrypts the newest application's readings (or the one whose id follows the
+folder) and compares each field with the case's `values.json`. It shows values only when the
+uploaded files are the case's own synthetic files; for any other application it shows verdicts
+only.
+
 ## How it's checked
 
-| Stack                    | Checks                                                                                                            |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| Web app (TypeScript)     | strict `tsc`, ESLint (type-aware, React hooks), Vitest and Testing Library, production build                      |
-| Java API                 | Spotless, Error Prone, NullAway, `-Werror`, ArchUnit, JUnit with Testcontainers Postgres, Keycloak and LocalStack |
-| Model gateway (Python)   | Ruff, strict mypy, import-linter, pytest                                                                          |
-| Contracts (`contracts/`) | Redocly lint; Java responses and the gateway (Schemathesis) tested against them; web types generated from them    |
-| Case types               | every file checked against its JSON Schema; rules name real checks and fields; published versions can't change    |
-| Images                   | built, started, must pass their health check; Trivy scan of ours and of every image in the Compose file           |
-| Repository               | Prettier, Conventional Commits, gitleaks secret scan, Compose validation                                          |
+| Stack                    | Checks                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Web app (TypeScript)     | strict `tsc`, ESLint (type-aware, React hooks), Vitest and Testing Library, production build                                          |
+| Java API                 | Spotless, Error Prone, NullAway, `-Werror`, ArchUnit, JUnit with Testcontainers Postgres, Keycloak and LocalStack, and a fake gateway |
+| Model gateway (Python)   | Ruff, strict mypy, import-linter, pytest with a fake provider (no Ollama, no key)                                                     |
+| Contracts (`contracts/`) | Redocly lint; Java responses and the gateway (Schemathesis) tested against them; web types generated from them                        |
+| Case types               | every file checked against its JSON Schema; rules name real checks and fields; published versions can't change                        |
+| Images                   | built, started, must pass their health check; Trivy scan of ours and of every image in the Compose file                               |
+| Repository               | Prettier, Conventional Commits, gitleaks secret scan, Compose validation                                                              |
 
 CI runs the stacks a pull request touches, and everything on `main`
 ([ADR 0018](docs/adr/0018-ci-and-dependency-updates.md)).
@@ -137,15 +159,16 @@ docs/adr/         architecture decision records
 - Java 25 (Eclipse Temurin): `brew install --cask temurin@25`; the build never downloads a JDK
 - Python 3.14 with [uv](https://docs.astral.sh/uv/): `brew install uv` (uv installs Python itself)
 - Docker, and a free LocalStack account for its auth token (see `.env.example`)
+- [Ollama](https://ollama.com), running on the host (for the Mac's GPU), with the reading model:
+  `ollama pull qwen3.5:9b` (about 7.6 GB)
 
 ## Getting started
 
 ```bash
 pnpm install
 cp .env.example .env        # then set LOCALSTACK_AUTH_TOKEN
-pnpm infra:up               # Postgres, LocalStack, Keycloak; waits until all are healthy
+pnpm infra:up               # Postgres, LocalStack, Keycloak, the model gateway; waits until all are healthy
 pnpm api:dev                # Java API
-pnpm ai:dev                 # model gateway
 pnpm web:dev                # web app
 pnpm check                  # every stack's checks and tests
 ```
@@ -155,6 +178,7 @@ pnpm check                  # every stack's checks and tests
 | Web app        | http://127.0.0.1:5174                 |
 | Java API       | http://127.0.0.1:8091/actuator/health |
 | Model gateway  | http://127.0.0.1:8101/health          |
+| Ollama         | http://127.0.0.1:11434                |
 | Keycloak admin | http://127.0.0.1:8180                 |
 | Postgres       | `127.0.0.1:5434`                      |
 | LocalStack     | http://127.0.0.1:4567                 |
@@ -174,7 +198,9 @@ http://127.0.0.1:5174/admin, which no public page links to.
 
 Everything listens on `127.0.0.1` only, on ports that don't clash with the usual defaults.
 `pnpm infra:reset` stops the containers and deletes their data, including any accounts you
-created; `pnpm infra:up` then starts fresh. Keycloak imports the realm files
+created; `pnpm infra:up` then starts fresh. To work on the gateway itself, stop its container
+(`docker compose --project-directory . -f infra/docker-compose.yml stop ai-gateway`) and run
+`pnpm ai:dev`, which takes the same port. Keycloak imports the realm files
 (`infra/keycloak/realms/`) only into a fresh database, so a change to them needs a reset.
 
 ## Personal data

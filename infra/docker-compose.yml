@@ -3,6 +3,8 @@
 #   postgres    the app's database, plus a separate database for Keycloak
 #   localstack  S3 (documents), SQS (applications queue + dead-letter queue), KMS (encryption key)
 #   keycloak    identity provider; realms are added in phase 2
+#   ai-gateway  the model gateway (services/ai), built from this repository; it reads documents
+#               with Ollama on the host, or the Claude API (ADR 0035)
 #
 # Host ports differ from ai-harness-lab's so both stacks can run at once, and bind to 127.0.0.1
 # only. Credentials below are local development defaults, not secrets; override them in .env.
@@ -137,6 +139,27 @@ services:
       interval: 5s
       timeout: 5s
       retries: 36
+
+  ai-gateway:
+    # Built here, not pulled: `pnpm infra:up` rebuilds it when services/ai changes. Its base
+    # images are pinned in services/ai/Dockerfile. While it runs, `pnpm ai:dev` can't take its port.
+    build: services/ai
+    image: harness-documents/ai-gateway:local
+    restart: unless-stopped
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      AI_PROVIDER: ${AI_PROVIDER:-ollama}
+      # Ollama runs on the host, for the Mac's GPU (ADR 0035); a container reaches the host here.
+      OLLAMA_URL: http://host.docker.internal:${OLLAMA_PORT:-11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:9b}
+      AI_READ_TIMEOUT_SECONDS: ${AI_READ_TIMEOUT_SECONDS:-120}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-sonnet-5-5}
+    extra_hosts:
+      - host.docker.internal:host-gateway # built in on Docker Desktop; Linux needs it spelled out
+    ports:
+      - 127.0.0.1:${AI_GATEWAY_PORT:-8101}:8101
+    # The image's own HEALTHCHECK (GET /health) tells `up --wait` when it is ready.
 
 volumes:
   postgres-data:

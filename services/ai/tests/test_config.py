@@ -81,3 +81,14 @@ def test_maps_shared_log_levels_to_python(
     clean_env.setenv("LOG_LEVEL", level)
 
     assert load_settings().python_log_level == expected
+
+
+def test_claude_needs_a_key_and_never_shows_it(clean_env: pytest.MonkeyPatch) -> None:
+    clean_env.setenv("AI_PROVIDER", "claude")
+    with pytest.raises(ConfigError, match="ANTHROPIC_API_KEY is required"):
+        load_settings()
+
+    clean_env.setenv("ANTHROPIC_API_KEY", "sk-ant-test-secret-value")
+    settings = load_settings()
+    assert settings.model == "claude-sonnet-5-5"
+    assert "sk-ant-test-secret-value" not in repr(settings)

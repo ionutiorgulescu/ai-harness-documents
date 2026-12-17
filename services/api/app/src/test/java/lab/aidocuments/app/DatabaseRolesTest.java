@@ -63,6 +63,34 @@ class DatabaseRolesTest {
     }
 
     @Test
+    void the_app_may_change_an_applications_status_and_nothing_else_of_it() throws SQLException {
+        try (Connection app = TestDatabase.asApp("documents");
+                Statement statement = app.createStatement()) {
+            // No row needs to match: Postgres checks the privilege before looking for rows.
+            statement.execute("UPDATE applications SET status = 'reading' WHERE false");
+            assertThatThrownBy(() -> statement.execute("UPDATE applications SET form_values = '{}' WHERE false"))
+                    .isInstanceOf(SQLException.class)
+                    .hasMessageContaining("permission denied");
+            assertThatThrownBy(() -> statement.execute("DELETE FROM applications WHERE false"))
+                    .isInstanceOf(SQLException.class)
+                    .hasMessageContaining("permission denied");
+        }
+    }
+
+    @Test
+    void readings_are_written_once_and_never_changed() throws SQLException {
+        try (Connection app = TestDatabase.asApp("documents");
+                Statement statement = app.createStatement()) {
+            assertThatThrownBy(() -> statement.execute("UPDATE readings SET pages = 1 WHERE false"))
+                    .isInstanceOf(SQLException.class)
+                    .hasMessageContaining("permission denied");
+            assertThatThrownBy(() -> statement.execute("DELETE FROM readings WHERE false"))
+                    .isInstanceOf(SQLException.class)
+                    .hasMessageContaining("permission denied");
+        }
+    }
+
+    @Test
     void the_app_cannot_reach_keycloaks_database() {
         assertThatThrownBy(() -> TestDatabase.asApp("keycloak").close())
                 .isInstanceOf(SQLException.class)

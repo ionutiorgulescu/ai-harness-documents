@@ -8,6 +8,11 @@ documents:
     endpoint: http://127.0.0.1:1
   outbox:
     scheduled: false # the tests run the relay's passes themselves, so they know when a row is sent
+  reading:
+    gateway-url: http://127.0.0.1:1 # ReadingWorkerTest points it at its own fake gateway
+    scheduled: false # the tests run the worker's looks themselves
+    wait-time: 0s
+    visibility-timeout: 1s # a failed message shows again quickly, so the dead-letter test is short
 spring:
   mail:
     host: 127.0.0.1

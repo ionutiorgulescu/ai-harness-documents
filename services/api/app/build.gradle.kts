@@ -61,9 +61,22 @@ tasks.withType<Test>().configureEach {
 // The API run locally sends real email through Brevo (ADR 0010, 0030), with the SMTP login and key
 // from .env, as Keycloak does. Never logged.
 tasks.named<JavaExec>("bootRun") {
-    listOf("BREVO_SMTP_LOGIN", "BREVO_SMTP_KEY", "EMAIL_FROM").forEach { name ->
+    listOf("BREVO_SMTP_LOGIN", "BREVO_SMTP_KEY", "EMAIL_FROM", "READINGS_ENCRYPTION_KEY").forEach { name ->
         dotEnv(name)?.let { environment(name, it) }
     }
+}
+
+// A dev command, not part of the app: compares an application's readings with the values its
+// synthetic documents were made from (phase 6.7). `pnpm readings:compare <case folder> [id]`.
+// It lives in the test sources, so it is never in the app's jar.
+tasks.register<JavaExec>("compareReadings") {
+    group = "documents"
+    description = "Compares an application's readings with a synthetic case's values.json."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "lab.aidocuments.app.readings.CompareReadings"
+    workingDir = rootDir.resolve("../..").normalize() // paths are given from the repository root
+    listOf("POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "APP_DB_USER", "APP_DB_PASSWORD", "READINGS_ENCRYPTION_KEY")
+        .forEach { name -> dotEnv(name)?.let { environment(name, it) } }
 }
 
 /** A value from the environment, or else from the repository's .env; null when neither has it. */
@@ -83,6 +96,8 @@ tasks.processResources {
 // The API contract is on the test classpath, so ApiContract can check real responses against it.
 tasks.processTestResources {
     from(rootDir.resolve("../../contracts/api.openapi.yaml")) { into("contracts") }
+    // The gateway's contract: the fake gateway checks the API's requests against it.
+    from(rootDir.resolve("../../contracts/ai-gateway.openapi.yaml")) { into("contracts") }
     // The case-type examples the TypeScript check also runs: both sides must report them alike.
     from(rootDir.resolve("../../contracts/examples/case-types")) { into("examples/case-types") }
     // The same realm files as infra/docker-compose.yml, for the Keycloak the tests start.

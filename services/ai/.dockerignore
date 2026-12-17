@@ -9,3 +9,5 @@
 tests/
 Dockerfile
 .dockerignore
+# Synthetic documents for tests (step 6.3): never in the image.
+src/synthetic_documents/
