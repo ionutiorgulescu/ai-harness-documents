@@ -1,12 +1,12 @@
 openapi: 3.1.1
 info:
   title: Model gateway
-  version: 1.0.0
+  version: 1.1.0
   summary: The Python service between the Java service and the language models.
   description: |
     Reads documents and asks a model (Ollama or the Claude API, ADR 0003) to extract fields
-    and judge rules. It never decides an application or stores anything. In the walking
-    skeleton (phase 1) only the health check exists.
+    and judge rules. It never decides an application or stores anything. Reading fields from a
+    document comes with phase 6 (ADR 0034); judging rules with phase 7.
 
     This file is the source of truth for the gateway's API (ADR 0017): the gateway is tested
     against it with Schemathesis, and the Java service's client is built from it (phase 6).
@@ -26,6 +26,8 @@ security: []
 tags:
   - name: health
     description: Liveness
+  - name: reading
+    description: Fields read from a document by a vision model
 
 paths:
   /health:
@@ -42,8 +44,406 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
 
+  /read:
+    post:
+      operationId: read
+      tags: [reading]
+      summary: Read the given fields from one document
+      description: |
+        The Java service sends one document's file and the fields its case type lists for it
+        (ADR 0034). The gateway turns each PDF page into an image (an image is used as it is),
+        asks the configured provider for every field at once, and checks each value against its
+        field before answering. A value that doesn't fit its field is "not read", never passed on.
+
+        The answer has one entry per field asked for, in the same order. Values and evidence hold
+        personal data: the gateway never writes them to its logs.
+
+        `4xx` answers mean this document can't be read as sent, and sending it again won't help.
+        `502`, `503` and `504` are the provider's: trying again later may help.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReadRequest'
+            encoding:
+              file:
+                contentType: application/pdf, image/jpeg, image/png
+              fields:
+                contentType: application/json
+      responses:
+        '200':
+          description: The document was read; each field has a value or says why not.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reading'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          description: The file is larger than 25 MB.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: File too large
+                status: 413
+                detail: A document may be at most 25 MB.
+        '415':
+          description: |
+            The file isn't a PDF, a JPEG or a PNG, judged by its first bytes, not its name or the
+            type it was sent with.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Unsupported file
+                status: 415
+                detail: Send a PDF, a JPEG or a PNG.
+        '422':
+          description: The file can't be read as it is - a damaged or password-protected PDF, or more than 10 pages.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Too many pages
+                status: 422
+                detail: A document may have at most 10 pages; this one has 14.
+        '502':
+          description: The provider answered, but not usably (no JSON in the answer, or it declined).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Unusable answer
+                status: 502
+                detail: The provider's answer held no JSON object.
+        '503':
+          description: The provider can't be reached, or is busy.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Provider unavailable
+                status: 503
+                detail: Ollama did not answer at its address.
+        '504':
+          description: The provider took longer than the gateway waits.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Provider too slow
+                status: 504
+                detail: No answer within 120 seconds.
+
 components:
+  responses:
+    BadRequest:
+      description: The request isn't as described - a part is missing, or `fields` isn't valid.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Bad request
+            status: 400
+            detail: 'The "fields" part is missing.'
+
   schemas:
+    Problem:
+      description: An RFC 9457 problem.
+      type: object
+      required: [title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+          description: Plain words for the Java service's logs. Never holds a value read from a document.
+
+    ReadRequest:
+      type: object
+      required: [file, fields]
+      properties:
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          description: The document as it was uploaded, at most 25 MB and 10 pages.
+        fields:
+          type: array
+          minItems: 1
+          maxItems: 50
+          description: The fields to read, as the document's case type lists them. Ids are unique.
+          items:
+            $ref: '#/components/schemas/FieldToRead'
+
+    FieldId:
+      type: string
+      pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+      maxLength: 50
+      examples: [cnp]
+
+    FieldToRead:
+      description: |
+        One field, as the case type describes it (contracts/case-type.schema.json). Date limits
+        are plain dates: the Java service turns "today" into the date before sending.
+      oneOf:
+        - $ref: '#/components/schemas/TextField'
+        - $ref: '#/components/schemas/NumberField'
+        - $ref: '#/components/schemas/DateField'
+        - $ref: '#/components/schemas/ChoiceField'
+        - $ref: '#/components/schemas/YesNoField'
+        - $ref: '#/components/schemas/EmailField'
+      discriminator:
+        propertyName: type
+        mapping:
+          text: '#/components/schemas/TextField'
+          number: '#/components/schemas/NumberField'
+          date: '#/components/schemas/DateField'
+          choice: '#/components/schemas/ChoiceField'
+          yes-no: '#/components/schemas/YesNoField'
+          email: '#/components/schemas/EmailField'
+
+    FieldBase:
+      type: object
+      required: [id, label, type]
+      properties:
+        id:
+          $ref: '#/components/schemas/FieldId'
+        label:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: What the field is, in words the model is given, e.g. "Personal numeric code (CNP)".
+        type:
+          type: string
+
+    TextField:
+      allOf:
+        - $ref: '#/components/schemas/FieldBase'
+        - type: object
+          properties:
+            type:
+              const: text
+            minLength:
+              type: integer
+              minimum: 1
+            maxLength:
+              type: integer
+              minimum: 1
+              maximum: 5000
+            pattern:
+              type: string
+              minLength: 1
+              description: A regular expression the whole value must match.
+      unevaluatedProperties: false
+      examples:
+        - id: cnp
+          label: Personal numeric code (CNP)
+          type: text
+          pattern: '^[1-9][0-9]{12}$'
+
+    NumberField:
+      allOf:
+        - $ref: '#/components/schemas/FieldBase'
+        - type: object
+          properties:
+            type:
+              const: number
+            min:
+              type: number
+            max:
+              type: number
+            integer:
+              type: boolean
+            unit:
+              type: string
+              minLength: 1
+              maxLength: 10
+      unevaluatedProperties: false
+      examples:
+        - id: price
+          label: Price
+          type: number
+          min: 0
+          unit: RON
+
+    DateField:
+      allOf:
+        - $ref: '#/components/schemas/FieldBase'
+        - type: object
+          properties:
+            type:
+              const: date
+            min:
+              type: string
+              format: date
+            max:
+              type: string
+              format: date
+      unevaluatedProperties: false
+      examples:
+        - id: signed-on
+          label: Date signed
+          type: date
+          max: '2026-12-17'
+
+    ChoiceField:
+      allOf:
+        - $ref: '#/components/schemas/FieldBase'
+        - type: object
+          required: [options]
+          properties:
+            type:
+              const: choice
+            options:
+              type: array
+              minItems: 2
+              items:
+                type: object
+                required: [value, label]
+                properties:
+                  value:
+                    $ref: '#/components/schemas/FieldId'
+                  label:
+                    type: string
+                    minLength: 1
+                    maxLength: 120
+                additionalProperties: false
+      unevaluatedProperties: false
+
+    YesNoField:
+      allOf:
+        - $ref: '#/components/schemas/FieldBase'
+        - type: object
+          properties:
+            type:
+              const: yes-no
+      unevaluatedProperties: false
+
+    EmailField:
+      allOf:
+        - $ref: '#/components/schemas/FieldBase'
+        - type: object
+          properties:
+            type:
+              const: email
+      unevaluatedProperties: false
+
+    Reading:
+      type: object
+      required: [provider, model, modelVersion, pages, durationMs, fields]
+      additionalProperties: false
+      properties:
+        provider:
+          enum: [ollama, claude, fake]
+          description: Which provider read it. The Java service records it, and never branches on it.
+        model:
+          type: string
+          description: The model, as configured, e.g. "qwen3.5:9b" or "claude-sonnet-5-5".
+        modelVersion:
+          type: string
+          description: What pins the model exactly - Ollama's digest, or the model id Claude reports.
+        pages:
+          type: integer
+          minimum: 1
+          maximum: 10
+          description: How many pages were read.
+        durationMs:
+          type: integer
+          minimum: 0
+        fields:
+          type: array
+          description: One entry per field asked for, in the same order.
+          items:
+            $ref: '#/components/schemas/FieldResult'
+      examples:
+        - provider: ollama
+          model: qwen3.5:9b
+          modelVersion: d63f830f28d5
+          pages: 1
+          durationMs: 4210
+          fields:
+            - id: cnp
+              status: read
+              value: '1900101400012'
+              evidence: CNP 1900101400012
+              page: 1
+            - id: valid-until
+              status: read
+              value: '2031-01-01'
+              evidence: Valabilitate 14.03.2021-01.01.2031
+              page: 1
+            - id: series
+              status: not-read
+              reason: does-not-fit
+              detail: Not two capital letters.
+
+    FieldResult:
+      oneOf:
+        - $ref: '#/components/schemas/FieldRead'
+        - $ref: '#/components/schemas/FieldNotRead'
+      discriminator:
+        propertyName: status
+        mapping:
+          read: '#/components/schemas/FieldRead'
+          not-read: '#/components/schemas/FieldNotRead'
+
+    FieldRead:
+      type: object
+      required: [id, status, value, evidence, page]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/FieldId'
+        status:
+          const: read
+        value:
+          description: |
+            The value, already checked against its field: a string for text, email and choice
+            (the option's value), a date as YYYY-MM-DD, a number for number, a boolean for yes-no.
+          type: [string, number, boolean]
+        evidence:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: The text on the page the value was read from, as it appears.
+        page:
+          type: integer
+          minimum: 1
+          maximum: 10
+
+    FieldNotRead:
+      type: object
+      required: [id, status, reason]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/FieldId'
+        status:
+          const: not-read
+        reason:
+          enum: [not-found, unclear, does-not-fit]
+          description: |
+            `not-found`: the field isn't on the document. `unclear`: it is there but couldn't be
+            read with confidence. `does-not-fit`: what was read doesn't fit the field.
+        detail:
+          type: string
+          maxLength: 200
+          description: Why, in plain words. Never holds the value itself.
+
     Health:
       type: object
       required: [status, version]

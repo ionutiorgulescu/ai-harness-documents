@@ -95,6 +95,17 @@ unreachable.
 
 _You see:_ the contract, linted, with examples.
 
+**Done (2026-12-17).** `POST /read` is in `contracts/ai-gateway.openapi.yaml` (version 1.1.0):
+multipart, a `file` and a `fields` part with the fields as the case type describes them, one
+shape per field type. Date limits are plain dates; the API turns "today" into the date before
+sending. The answer names the provider, the model and what pins it (Ollama's digest), the pages
+and the time taken, and has one entry per field asked for, in order: `read` with the value, its
+evidence and page, or `not-read` with `not-found`, `unclear` or `does-not-fit`. Errors: `400`,
+`413` (over 25 MB), `415` (not a PDF, JPEG or PNG by its bytes), `422` (damaged, protected or over
+10 pages); `502`, `503` and `504` are the provider's, and only those are worth retrying. Every
+example was checked against its schema. The gateway's contract tests leave `/read` out until it
+is served in 6.4.
+
 ### 6.3 Synthetic documents
 
 A script that makes the car sale's three documents for made-up people: an identity card image, a
