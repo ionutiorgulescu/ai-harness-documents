@@ -85,11 +85,13 @@ rules:
       check: same-text
       fields: [sale-contract.seller-cnp, id-card.cnp]
       ifFails: reject
+      reason: The seller on the contract is not the person on the ID card.
   model:
     - id: signed-by-both
       document: sale-contract
       question: Is the contract signed by both the seller and the buyer?
       ifFails: admin
+      reason: The contract may not be signed by both parties.
   escalate:
     - when: any-unsure
     - when: field-not-read
@@ -124,6 +126,16 @@ the form fields and the rule format are closed.
 kind; the "rules not yet" invalid example goes. Version 1 still passes.
 
 _You see:_ `pnpm ts:check` with the new examples, and version 1 unchanged.
+
+**Done (2026-12-17).** The schema has `rules` with `fixed`, `model` and `escalate`. A fixed rule
+names its `check`, the `fields` it looks at (`form.<id>`, `<document>.<id>` or `today`), and
+optionally `days` or `max`; a model rule names one `document` and asks a yes-or-no `question`.
+Both say `ifFails` (`reject` or `admin`) and give a `reason`, shown when they fail, added because a
+rejection must tell the applicant why. Escalations are `any-unsure` and `field-not-read`. One
+valid example uses every kind and argument; six invalid ones cover an unknown kind, a missing
+outcome, an unknown outcome, a bad field reference, zero days and an unknown escalation. The Java
+reader checks the same files with the same expected errors. Version 1 is unchanged and valid. The
+Java API accepts rules but ignores them until 5.3 teaches the loader to check them.
 
 ### 5.3 The fixed checks, in `core`
 

@@ -39,11 +39,13 @@ rules:
       check: same-text
       fields: [sale-contract.seller-cnp, id-card.cnp]
       ifFails: reject
+      reason: The seller on the contract is not the person on the ID card.
   model:
     - id: signed-by-both
       document: sale-contract
       question: Is the contract signed by both the seller and the buyer?
       ifFails: admin
+      reason: The contract may not be signed by both parties.
   escalate:
     - when: any-unsure
     - when: field-not-read
@@ -51,6 +53,8 @@ rules:
 
 - Every rule has an id, unique in the case type; results, the audit log and the admin page refer
   to it.
+- Every fixed and model rule has a `reason`, shown when it fails: to the applicant if it rejects,
+  to the admin otherwise.
 - A field is named `<document id>.<field id>` or `form.<field id>`. Today's date is `today`.
 - A fixed check is a function in `core`, named by `check`, with its own arguments (fields, a
   number of days, a limit). The API refuses to start on a case type whose rules name a check that

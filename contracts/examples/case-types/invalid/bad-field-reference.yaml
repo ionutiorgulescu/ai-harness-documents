@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../../../case-type.schema.json
-# error: / unknown key "rules"
+# error: /rules/fixed/0/fields/0 must match pattern
 id: bad
 version: 1
 title: Bad example
@@ -9,4 +9,10 @@ documents:
     accept: [application/pdf]
     maxSizeMb: 5
 form: []
-rules: []
+rules:
+  fixed:
+    - id: one
+      check: same-text
+      fields: [a, doc.a]
+      ifFails: reject
+      reason: They differ.

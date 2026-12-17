@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../../../case-type.schema.json
+# error: /rules/fixed/0 missing "ifFails"
+id: bad
+version: 1
+title: Bad example
+documents:
+  - id: doc
+    title: A document
+    accept: [application/pdf]
+    maxSizeMb: 5
+form: []
+rules:
+  fixed:
+    - id: one
+      check: same-text
+      fields: [form.a, doc.a]
+      reason: They differ.
