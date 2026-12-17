@@ -179,3 +179,7 @@ the browser points at version 2 with its three documents, and the earlier ones k
 Full checks, the README's status, private notes, the pull request.
 
 _You see:_ the pull request with CI green; then you merge.
+
+**Done (2026-12-17), apart from the pull request.** The README describes phase 5 and how rules
+are written in a case type, and its checks table names the rule checks; the plan's status says
+phase 5 is in review. Every check passes.

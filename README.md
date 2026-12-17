@@ -52,24 +52,27 @@ Why each part is there, and what was traded off: [architecture decisions](docs/a
 
 ## Status
 
-**Phase 4 of 11, applications.** Applicants can now send an application:
+**Phase 5 of 11, the car sale's rules.** The car sale now says what the agent must check:
 
-- The case type's page is the form: a file input per document, an input per field type. The
-  browser runs the API's checks first, and shows the API's own problems next to their fields.
-- Everything goes in one request. The API checks it against the case type again (a file's type by
-  its first bytes, not its name), puts the files in the encrypted S3 bucket, then saves the
-  application, its documents and its outbox rows in one transaction
-  ([0027](docs/adr/0027-uploads-through-the-api.md)).
-- A relay sends what the outbox holds: the application's id to the agent's SQS queue, and a "we
-  received your application" email through Brevo. A failure is retried, waiting longer each time
-  ([0028](docs/adr/0028-outbox-for-messages-and-emails.md),
-  [0030](docs/adr/0030-api-email-over-brevo-smtp.md)).
-- Each form sends an idempotency key, so a double click or a retry never makes a second
-  application ([0031](docs/adr/0031-idempotency-key-for-sending.md)).
-- Applicants see their applications, newest first, and each one as sent.
+- The process is settled: the seller takes the sold car off their local tax records, with their
+  ID card, the signed sale contract and a tax attestation certificate
+  ([0032](docs/adr/0032-car-sale-seller-leaves-tax-records.md)). The legal facts come from
+  secondary sources and are marked to confirm.
+- Case types carry rules of three kinds, grouped in the file: fixed checks run in code, model
+  checks the model answers with evidence, and escalations to an admin. Each rule says whether its
+  failure rejects the application (with a reason for the applicant) or goes to an admin
+  ([0033](docs/adr/0033-rule-format.md)).
+- The fixed checks are plain functions in the API's core (a CNP's check digit, names compared
+  without case or diacritics, dates within a number of days, ...). The API refuses to start on a
+  rule that names a check, field or document that doesn't exist, or gives a check the wrong kind
+  of value.
+- [Version 2 of the car sale](case-types/car-sale/2.yaml) asks for the three documents and holds
+  its 18 rules; applications sent under version 1 keep it.
 
-Phase 3 made each process a versioned file (the case types below); phase 2 added login. Next: the
-agent reads the documents (phase 5). The full list is in the [plan](docs/plan/plan.md).
+Phase 4 let applicants send an application (uploads to encrypted S3, an outbox for the queue
+message and the email, an idempotency key); phase 3 made each process a versioned file; phase 2
+added login. Nothing runs the rules yet: next, the documents are read (phase 6), then the agent
+applies the rules (phase 7). The full list is in the [plan](docs/plan/plan.md).
 
 ## Case types
 
@@ -92,6 +95,14 @@ Editing or deleting a published file fails twice: in CI (the "Published case typ
 job), and at start-up, where the API compares each file with the SHA-256 it recorded in Postgres
 the first time it loaded it.
 
+A case type's `rules` list fixed checks, model checks and escalations
+([ADR 0033](docs/adr/0033-rule-format.md)). A fixed rule names a check from the API's core and the
+fields it looks at (`form.<field>`, `<document>.<field>` or `today`); a model rule asks one
+yes-or-no question about one document. Both say `ifFails: reject` or `ifFails: admin`, with a
+`reason`. The checks a file may name are listed in
+[`FixedChecks.java`](services/api/core/src/main/java/lab/aidocuments/core/rules/FixedChecks.java);
+a new kind of check is new code there, a new combination is only a new version of the file.
+
 ## How it's checked
 
 | Stack                    | Checks                                                                                                            |
@@ -100,7 +111,7 @@ the first time it loaded it.
 | Java API                 | Spotless, Error Prone, NullAway, `-Werror`, ArchUnit, JUnit with Testcontainers Postgres, Keycloak and LocalStack |
 | Model gateway (Python)   | Ruff, strict mypy, import-linter, pytest                                                                          |
 | Contracts (`contracts/`) | Redocly lint; Java responses and the gateway (Schemathesis) tested against them; web types generated from them    |
-| Case types               | every file checked against its JSON Schema; published versions can't change (CI and API start-up)                 |
+| Case types               | every file checked against its JSON Schema; rules name real checks and fields; published versions can't change    |
 | Images                   | built, started, must pass their health check; Trivy scan of ours and of every image in the Compose file           |
 | Repository               | Prettier, Conventional Commits, gitleaks secret scan, Compose validation                                          |
 

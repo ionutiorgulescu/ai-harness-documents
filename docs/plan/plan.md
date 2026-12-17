@@ -9,7 +9,7 @@ contract, both PDFs. The app is not tied to it: every process is a **case type**
 documents and other rules can be added later without changing the code.
 
 Status: phases 1 (the walking skeleton), 2 (login), 3 (case types) and 4 (submitting an
-application) done and merged; phase 5 (rules for the car sale) planned. Each phase is detailed and agreed before any code is written.
+application) done and merged; phase 5 (rules for the car sale) done, in review. Each phase is detailed and agreed before any code is written.
 
 ## 1. Decisions so far
 
