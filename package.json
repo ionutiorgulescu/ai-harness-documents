@@ -25,6 +25,7 @@
     "api:image": "docker build --build-context case-types=case-types --build-context contracts=contracts -t api services/api",
     "ai:check": "cd services/ai && uv sync --locked && uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run lint-imports && uv run pytest",
     "ai:dev": "uv run --project services/ai --env-file .env python -m ai_gateway",
+    "documents:make": "uv run --project services/ai python -m synthetic_documents --out .local/synthetic-documents",
     "web:dev": "pnpm --filter @documents/web dev",
     "web:build": "pnpm --filter @documents/web build",
     "web:types": "pnpm --filter @documents/web types",

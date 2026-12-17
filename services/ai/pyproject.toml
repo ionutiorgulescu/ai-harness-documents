@@ -23,9 +23,12 @@ dev = [
     "httpx2>=2.18.1", # FastAPI's TestClient sends its requests with it
     "import-linter>=2.17",
     "mypy>=2.4.1",
+    "pillow>=13.0.0",
     "pytest>=9.2.0",
+    "pyyaml>=6.0.4",
     "ruff>=0.17.7",
     "schemathesis>=4.35.3",
+    "types-pyyaml>=6.0.12.20261215",
 ]
 
 [tool.uv]
@@ -57,6 +60,8 @@ select = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"] # `assert` is how pytest tests assert
+# Made-up data for tests: `random` is the point, not a weakness.
+"src/synthetic_documents/**" = ["S311"]
 
 # --- mypy: static type checking (tsc --strict) ------------------------------------------
 [tool.mypy]
@@ -88,6 +93,12 @@ layers = [
     "ai_gateway.api",                     # HTTP layer
     "ai_gateway.config | ai_gateway.log", # app-wide, independent of each other
 ]
+
+[[tool.importlinter.contracts]]
+name = "The gateway never uses the synthetic documents, which are for tests only"
+type = "forbidden"
+source_modules = ["ai_gateway"]
+forbidden_modules = ["synthetic_documents"]
 
 [[tool.importlinter.contracts]]
 name = "Only the HTTP layer and the composition root know about the web framework"

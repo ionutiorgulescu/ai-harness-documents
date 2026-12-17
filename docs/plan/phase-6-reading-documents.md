@@ -115,6 +115,21 @@ an expired card), for phase 7 and the evals in phase 11.
 
 _You see:_ a set of generated documents to open, and their values.
 
+**Done (2026-12-17).** `pnpm documents:make` writes the car sale's cases into
+`.local/synthetic-documents/` (not committed): per case an ID card photo (`id-card.jpg`), the sale
+contract and the tax certificate as scanned PDFs (pages drawn as images), and `values.json` with
+what each document shows, the form as the applicant fills it, and the outcomes the rules should
+reach. Ten cases: `good`, six that should be rejected or sent to an admin by one rule each
+(`price-differs`, `id-expired`, `local-debt`, `certificate-other-person`, `old-certificate`,
+`late-filing`), `names-reordered` (unsure, so an admin), `no-diacritics` (still matches) and
+`blurry-id` (a tilted, blurred photo with the right values). Dates count back from `--today`, so
+the 30-day rules keep their meaning. Every document is stamped SPECIMEN and says its data is
+fictitious; the layouts are made up. The generator is Python in the gateway's project
+(`services/ai/src/synthetic_documents/`), with Pillow and the Noto Sans font (OFL) as dev-only
+dependencies: it is kept out of the gateway's image by `.dockerignore` and out of its code by an
+import rule. Its tests check every CNP with its own rules, every value against the car sale's
+file, each case's one difference, and that the same seed and day make the same bytes.
+
 ### 6.4 The gateway reads, through Ollama
 
 Pages turned into images, one prompt built from the fields, the answer parsed and each value
