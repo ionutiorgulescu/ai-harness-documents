@@ -76,6 +76,18 @@ emails, deciding once, what is logged and what is encrypted.
 
 _You see:_ the ADRs and their index rows.
 
+**Done (2026-12-17).** [ADR 0039](../adr/0039-the-agent-runs-rules-in-code.md): code runs every
+rule, even after one has failed, and decides as ADR 0033 says. A rule that is unsure or couldn't
+run never counts as passed, so an application is never accepted on a guess, even in a case type
+that lists no escalations. [ADR 0040](../adr/0040-model-checks.md): `POST /check` answers all of
+one document's questions in one call. A `yes` or `no` must quote its evidence; anything else is
+`unsure`, and the document is data, never instructions.
+[ADR 0041](../adr/0041-decisions-and-the-audit-log.md): an application is decided once, in one
+transaction with its audit steps, its status (`checking`, then `accepted`, `rejected` or
+`with-admin`) and its email. The audit log is insert-only, with values and evidence encrypted.
+[ADR 0026](../adr/0026-data-access-spring-data-jdbc.md) is amended: writes that depend on the
+rows already there use SQL through JdbcClient.
+
 ### 7.2 The gateway's contract
 
 `POST /check` in `contracts/ai-gateway.openapi.yaml`. A document (the same multipart file part as

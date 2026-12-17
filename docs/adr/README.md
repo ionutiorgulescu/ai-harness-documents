@@ -44,3 +44,6 @@ New ADRs copy [`template.md`](template.md); superseded ADRs are kept and marked.
 | [0036](0036-readings-and-the-worker.md)               | A worker in the API reads each application once and saves the readings                    | Accepted |
 | [0037](0037-applicants-see-reading.md)                | Applicants see their documents being read                                                 | Accepted |
 | [0038](0038-readings-encrypted-in-the-api.md)         | Readings are encrypted by the API before they are saved                                   | Accepted |
+| [0039](0039-the-agent-runs-rules-in-code.md)          | The agent runs a case type's rules in code, then decides as ADR 0033 says                 | Accepted |
+| [0040](0040-model-checks.md)                          | Model checks: one call per document answers its questions, each with evidence             | Accepted |
+| [0041](0041-decisions-and-the-audit-log.md)           | Each application is decided once; every step is in an insert-only audit log               | Accepted |

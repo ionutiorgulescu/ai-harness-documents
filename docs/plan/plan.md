@@ -56,6 +56,9 @@ was chosen and the trade-offs accepted. New decisions get an ADR in the same pul
 | Readings              | A worker in the API reads each application once and saves the readings; failures retry, then go to the dead-letter queue.                                                 | [0036](../adr/0036-readings-and-the-worker.md)                                                |
 | Reading status        | Applicants see received, then reading, then read.                                                                                                                         | [0037](../adr/0037-applicants-see-reading.md)                                                 |
 | Readings at rest      | Encrypted by the API with their own key, bound to their application and document.                                                                                         | [0038](../adr/0038-readings-encrypted-in-the-api.md)                                          |
+| Deciding              | Code runs every rule, then decides as ADR 0033 says; never accepted on a guess.                                                                                           | [0039](../adr/0039-the-agent-runs-rules-in-code.md)                                           |
+| Model checks          | One gateway call per document answers its questions; anything doubtful is unsure.                                                                                         | [0040](../adr/0040-model-checks.md)                                                           |
+| Decisions             | Decided once; statuses and an email; every step in an insert-only audit log, evidence encrypted.                                                                          | [0041](../adr/0041-decisions-and-the-audit-log.md)                                            |
 
 ## 2. Case types
 
