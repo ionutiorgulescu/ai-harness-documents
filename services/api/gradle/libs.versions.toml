@@ -16,6 +16,7 @@ archunit = "1.5.1"
 json-schema-validator = "3.0.9"
 snakeyaml-engine = "3.2"
 testcontainers-keycloak = "4.4.1"
+aws-sdk = "2.61.0"
 
 [libraries]
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
@@ -34,6 +35,7 @@ spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-star
 spring-boot-starter-data-jdbc = { module = "org.springframework.boot:spring-boot-starter-data-jdbc" } # repositories over records (ADR 0026), JdbcClient, HikariCP pool
 spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
 spring-boot-starter-security-oauth2-client = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-client" } # sign-in with Keycloak (ADR 0019)
+spring-boot-starter-mail = { module = "org.springframework.boot:spring-boot-starter-mail" } # email over Brevo's SMTP relay (ADR 0030)
 spring-boot-starter-session-jdbc = { module = "org.springframework.boot:spring-boot-starter-session-jdbc" } # sessions in Postgres
 spring-boot-starter-security-test = { module = "org.springframework.boot:spring-boot-starter-security-test" }
 flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
@@ -44,6 +46,10 @@ jackson-databind = { module = "tools.jackson.core:jackson-databind" } # Jackson 
 jackson-dataformat-yaml = { module = "tools.jackson.dataformat:jackson-dataformat-yaml" } # reads the OpenAPI contract in tests
 json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "json-schema-validator" } # case types against their schema; responses against the API contract
 snakeyaml-engine = { module = "org.snakeyaml:snakeyaml-engine", version.ref = "snakeyaml-engine" } # YAML 1.2, for case types (ADR 0024)
+aws-sdk-bom = { module = "software.amazon.awssdk:bom", version.ref = "aws-sdk" } # ADR 0029
+aws-sdk-s3 = { module = "software.amazon.awssdk:s3" } # documents
+aws-sdk-sqs = { module = "software.amazon.awssdk:sqs" } # the applications queue
+testcontainers-localstack = { module = "org.testcontainers:testcontainers-localstack" } # a real LocalStack in tests (ADR 0029)
 testcontainers-keycloak = { module = "com.github.dasniko:testcontainers-keycloak", version.ref = "testcontainers-keycloak" } # a real Keycloak in tests
 
 # Checkers that run inside javac (configured in build-logic)

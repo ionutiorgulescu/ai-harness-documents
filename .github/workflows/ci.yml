@@ -67,6 +67,7 @@ jobs:
               - services/api/**
               - infra/postgres/** # the tests run the real Postgres init scripts
               - infra/keycloak/** # and sign in against the real realm files
+              - infra/localstack/** # and create the bucket and queues with the real init script
               - infra/docker-compose.yml # the tests' images, and the image smoke test's Postgres
             ai:
               - *workflow
@@ -137,10 +138,14 @@ jobs:
       # Caches Gradle and its dependencies between runs, and checks the wrapper jar's checksum
       # against Gradle's published ones.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-      # Spotless, Error Prone, NullAway, -Werror, ArchUnit, and the tests: Testcontainers Postgres
-      # and Keycloak with the repo's realm files (sign-in, sessions, admins' MFA), and real
-      # responses checked against the API contract.
+      # Spotless, Error Prone, NullAway, -Werror, ArchUnit, and the tests: Testcontainers Postgres,
+      # Keycloak with the repo's realm files (sign-in, sessions, admins' MFA) and LocalStack with
+      # its init script (S3, SQS), and real responses checked against the API contract.
+      # LocalStack needs an auth token, a CI token kept as a repository secret, and as a
+      # Dependabot secret for Dependabot's pull requests (ADR 0029).
       - run: ./gradlew check
+        env:
+          LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_AUTH_TOKEN }}
 
   java-image:
     name: Java API — build image and smoke-test it

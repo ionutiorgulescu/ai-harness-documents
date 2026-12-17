@@ -215,6 +215,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The applicant's own applications
+         * @description Applicants only; each sees only their own.
+         */
+        get: operations["listApplications"];
+        put?: never;
+        /**
+         * Send an application
+         * @description The form and its documents in one request, sent in one go (ADR 0027). Applicants only.
+         *
+         *     - The `application` part is JSON: the case type, the version the form was drawn from,
+         *       and the values, by field id.
+         *     - Each document is a part named `document:<document id>`, one file each.
+         *
+         *     The API checks everything against that case-type version, whatever the browser checked:
+         *     each value against its field's type and limits, each required document present, each
+         *     file's type by its first bytes (not its name), its size against the document's
+         *     `maxSizeMb`. If anything is wrong, nothing is stored and every problem is listed.
+         *
+         *     Once stored, the application's message to the agent and the "we're processing it" email
+         *     to the account's address are sent in the background (ADR 0028).
+         *
+         *     Sending again with the same `Idempotency-Key` changes nothing: the answer is the
+         *     application saved the first time, as a `201` again (ADR 0031).
+         */
+        post: operations["sendApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of the applicant's applications
+         * @description Applicants only. Someone else's application answers `404`, as a missing one does, so ids
+         *     can't be probed.
+         */
+        get: operations["getApplication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -401,6 +461,116 @@ export interface components {
             type: "email";
             required: boolean;
         };
+        /** Format: uuid */
+        ApplicationId: string;
+        /**
+         * @description The multipart body of `POST /applications`: the `application` part, and one
+         *     `document:<document id>` part per document.
+         */
+        ApplicationUpload: {
+            application: components["schemas"]["ApplicationForm"];
+        } & {
+            [key: string]: string;
+        };
+        /**
+         * @example {
+         *       "caseTypeId": "car-sale",
+         *       "version": 1,
+         *       "values": {
+         *         "vin": "WVWZZZ1KZAW000001",
+         *         "sold-on": "2026-12-01",
+         *         "price": 25000
+         *       }
+         *     }
+         */
+        ApplicationForm: {
+            caseTypeId: components["schemas"]["CaseTypeId"];
+            /** @description The case-type version the form was drawn from. */
+            version: number;
+            values: components["schemas"]["FieldValues"];
+        };
+        /**
+         * @description Values by field id. A text, date, choice or email field takes a string (a date as
+         *     `YYYY-MM-DD`); a number field a number; a yes-no field a boolean. An optional field
+         *     left empty is left out.
+         */
+        FieldValues: {
+            [key: string]: string | number | boolean;
+        };
+        /**
+         * @description Where the application is. `received`: stored, waiting for the agent. More statuses come
+         *     with the agent (phase 7).
+         * @enum {string}
+         */
+        ApplicationStatus: "received";
+        /** @description The case type and version an application was sent with. */
+        ApplicationCaseType: {
+            id: components["schemas"]["CaseTypeId"];
+            version: number;
+            title: string;
+        };
+        ApplicationSummaries: components["schemas"]["ApplicationSummary"][];
+        ApplicationSummary: {
+            id: components["schemas"]["ApplicationId"];
+            caseType: components["schemas"]["ApplicationCaseType"];
+            status: components["schemas"]["ApplicationStatus"];
+            /** Format: date-time */
+            sentAt: string;
+        };
+        Application: {
+            id: components["schemas"]["ApplicationId"];
+            caseType: components["schemas"]["ApplicationCaseType"];
+            status: components["schemas"]["ApplicationStatus"];
+            /** Format: date-time */
+            sentAt: string;
+            values: components["schemas"]["FieldValues"];
+            documents: components["schemas"]["SentDocument"][];
+        };
+        /** @description A document as stored. Its file's name isn't kept (ADR 0027). */
+        SentDocument: {
+            /** @description The document's id in the case type. */
+            id: string;
+            title: string;
+            /**
+             * @description As judged from the file's first bytes.
+             * @enum {string}
+             */
+            contentType: "application/pdf" | "image/jpeg" | "image/png";
+            sizeBytes: number;
+        };
+        /**
+         * @description A `400` for an application that doesn't meet its case type.
+         * @example {
+         *       "title": "Bad Request",
+         *       "status": 400,
+         *       "detail": "The application has 2 problems.",
+         *       "problems": [
+         *         {
+         *           "at": "values.vin",
+         *           "message": "17 letters and digits, without I, O or Q."
+         *         },
+         *         {
+         *           "at": "documents.sale-contract",
+         *           "message": "Attach this document."
+         *         }
+         *       ]
+         *     }
+         */
+        InvalidApplication: components["schemas"]["Problem"] & {
+            problems: components["schemas"]["ApplicationProblem"][];
+        };
+        ApplicationProblem: {
+            /**
+             * @description Where: `values.<field id>`, `documents.<document id>`, or `application` for the
+             *     request as a whole (its parts and its `Idempotency-Key`).
+             * @example values.vin
+             * @example documents.id-card
+             * @example application
+             */
+            at: string;
+            /** @description Plain words for the applicant. */
+            message: string;
+        };
         /**
          * @example {
          *       "status": "UP",
@@ -440,6 +610,8 @@ export interface components {
     parameters: {
         /** @description The Keycloak realm to sign in to. */
         Realm: components["schemas"]["Realm"];
+        /** @description A random UUID the form makes when it opens, the same on every try of one send (ADR 0031). */
+        IdempotencyKey: string;
         /** @description The value of the `XSRF-TOKEN` cookie. */
         Csrf: string;
     };
@@ -703,6 +875,126 @@ export interface operations {
             };
             401: components["responses"]["NotSignedIn"];
             /** @description No case type has that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listApplications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The applicant's applications, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationSummaries"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    sendApplication: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The value of the `XSRF-TOKEN` cookie. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description A random UUID the form makes when it opens, the same on every try of one send (ADR 0031). */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ApplicationUpload"];
+            };
+        };
+        responses: {
+            /**
+             * @description Stored, now or by an earlier send with the same key. `Location` is the application's
+             *     address.
+             */
+            201: {
+                headers: {
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Application"];
+                };
+            };
+            /** @description The application doesn't meet its case type; nothing was stored. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidApplication"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            /**
+             * @description The form was drawn from a version that is no longer the latest; reload it and send
+             *     again. New applications always use a case type's latest version (ADR 0025).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A file, or the whole request, is larger than the API accepts at all. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ApplicationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The application, with its values and the documents sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Application"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            /** @description No application of this applicant has that id. */
             404: {
                 headers: {
                     [name: string]: unknown;

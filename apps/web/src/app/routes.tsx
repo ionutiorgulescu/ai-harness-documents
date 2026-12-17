@@ -1,8 +1,10 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { redirect, type LoaderFunctionArgs, type RouteObject } from 'react-router';
+import { applicationQuery, applicationsQuery } from '../applications/queries';
 import { caseTypeQuery, caseTypesQuery } from '../casetypes/queries';
 import { AdminPage } from '../pages/AdminPage';
-import { ApplicationsPage } from '../pages/ApplicationsPage';
+import { ApplicationPage, type ApplicationData } from '../pages/ApplicationPage';
+import { ApplicationsPage, type ApplicationsData } from '../pages/ApplicationsPage';
 import { CaseTypePage } from '../pages/CaseTypePage';
 import { ErrorPage } from '../pages/ErrorPage';
 import { HomePage } from '../pages/HomePage';
@@ -44,7 +46,11 @@ export function routes(queryClient: QueryClient): RouteObject[] {
         {
           path: 'applications',
           element: <ApplicationsPage />,
-          loader: requireRealm(queryClient, 'applicants'),
+          loader: async (): Promise<ApplicationsData | Response> => {
+            const me = await requireRealm(queryClient, 'applicants')();
+            if (me instanceof Response) return me;
+            return { me, applications: await queryClient.query(applicationsQuery) };
+          },
         },
         {
           path: 'applications/new',
@@ -57,6 +63,20 @@ export function routes(queryClient: QueryClient): RouteObject[] {
           loader: applicantsOnly(({ params }) =>
             queryClient.query(caseTypeQuery(params.caseTypeId ?? '')),
           ),
+        },
+        {
+          path: 'applications/:applicationId',
+          element: <ApplicationPage />,
+          loader: applicantsOnly(async ({ params }): Promise<ApplicationData> => {
+            const application = await queryClient.query(
+              applicationQuery(params.applicationId ?? ''),
+            );
+            const caseType =
+              application === null
+                ? null
+                : await queryClient.query(caseTypeQuery(application.caseType.id));
+            return { application, caseType };
+          }),
         },
         {
           // Not guarded by redirects: the page itself offers the admin sign-in, or explains that

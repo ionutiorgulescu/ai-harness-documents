@@ -32,3 +32,8 @@ New ADRs copy [`template.md`](template.md); superseded ADRs are kept and marked.
 | [0024](0024-case-type-format-and-schema.md)      | Case types: YAML files, checked against a JSON Schema contract                            | Accepted |
 | [0025](0025-case-type-versions.md)               | Case-type versions: one immutable file each, recorded in Postgres                         | Accepted |
 | [0026](0026-data-access-spring-data-jdbc.md)     | Data access: Spring Data JDBC, with only the methods each table needs                     | Accepted |
+| [0027](0027-uploads-through-the-api.md)          | Uploads: through the API, with the form, in one request                                   | Accepted |
+| [0028](0028-outbox-for-messages-and-emails.md)   | An outbox table sends the queue messages and the emails                                   | Accepted |
+| [0029](0029-aws-sdk-and-localstack-in-tests.md)  | S3 and SQS through the AWS SDK, tested against a real LocalStack                          | Accepted |
+| [0030](0030-api-email-over-brevo-smtp.md)        | The API sends email through Brevo's SMTP relay                                            | Accepted |
+| [0031](0031-idempotency-key-for-sending.md)      | Sending an application carries an idempotency key                                         | Accepted |

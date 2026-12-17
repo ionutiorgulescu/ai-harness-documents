@@ -1,9 +1,17 @@
 import { QueryClient } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CaseType, CaseTypeSummary, Me } from '../api/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  sendApplication,
+  type Application,
+  type CaseType,
+  type CaseTypeSummary,
+  type Me,
+  type SendResult,
+} from '../api/client';
+import type * as Client from '../api/client';
 import { browser } from '../session/session';
 import { Providers } from './Providers';
 import { routes } from './routes';
@@ -55,6 +63,37 @@ const CASE_TYPES: CaseTypeSummary[] = [
   { id: 'car-sale', version: 1, title: 'Sell a car', description: 'For the seller of a car.' },
 ];
 
+const SENT: Application = {
+  id: '6f1c0c3e-8a0e-4c1b-9d5e-2f7a3b4c5d6e',
+  caseType: { id: 'car-sale', version: 1, title: 'Sell a car' },
+  status: 'received',
+  sentAt: '2026-12-16T12:00:00Z',
+  values: { price: 25000, note: 'Second owner.' },
+  documents: [
+    { id: 'id-card', title: 'Your identity card', contentType: 'image/jpeg', sizeBytes: 2048 },
+  ],
+};
+
+// jsdom 31's Blob can't go into a Request under Vitest 5.1 (Vitest can't read its bytes), so the
+// page tests replace sending; api/client.test.ts checks what goes over the wire, outside jsdom.
+vi.mock('../api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof Client>()),
+  sendApplication: vi.fn(),
+}));
+const send = vi.mocked(sendApplication);
+
+/** Sending answers with this; a test may change it. */
+function answer(result: SendResult | Error) {
+  send.mockImplementation(() => {
+    if (result instanceof Error) return Promise.reject(result);
+    if (result.kind === 'sent') saved = [result.application];
+    return Promise.resolve(result);
+  });
+}
+
+/** The applications `GET /applications` lists. */
+let saved: Application[] = [];
+
 type Visitor = Me | 'signed out' | 'api down';
 
 /** Stubs the API as a given visitor sees it; returns the requests the app made. */
@@ -69,6 +108,8 @@ function stubApi(visitor: Visitor) {
     if (path === '/api/logout' && request.method === 'POST') {
       return Promise.resolve(Response.json({ signOutUrl: SIGN_OUT_URL }));
     }
+    if (path === '/api/applications') return Promise.resolve(Response.json(saved));
+    if (path === `/api/applications/${SENT.id}`) return Promise.resolve(Response.json(SENT));
     if (path === '/api/case-types') return Promise.resolve(Response.json(CASE_TYPES));
     if (path === '/api/case-types/car-sale') return Promise.resolve(Response.json(CAR_SALE));
     if (path === '/api/actuator/health') return Promise.resolve(Response.json({ status: 'UP' }));
@@ -97,7 +138,29 @@ function link(name: string) {
 afterEach(() => {
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
   vi.restoreAllMocks();
+  saved = [];
 });
+
+beforeEach(() => {
+  send.mockReset();
+  answer({ kind: 'sent', application: SENT });
+});
+
+/** Chooses a file for a document: Mantine's file input keeps the real one hidden. */
+function choose(file: File) {
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+  if (input === null) throw new Error('no file input');
+  fireEvent.change(input, { target: { files: [file] } });
+}
+
+const ID_CARD = new File(['\xFF\xD8\xFF\xE0 a photo'], 'id.jpg', { type: 'image/jpeg' });
+
+/** Fills in the car-sale form well enough to send. */
+async function fillIn() {
+  const price = await screen.findByLabelText(/^Price/); // the form is drawn
+  choose(ID_CARD);
+  await userEvent.type(price, '25000');
+}
 
 describe('the home page', () => {
   it('offers applicants sign-in and registration, and no admin sign-in', async () => {
@@ -180,15 +243,16 @@ describe('starting an application', () => {
       await screen.findByRole('heading', { level: 1, name: 'Sell a car' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { level: 3, name: 'Your identity card' }),
+      screen.getByText(/PDF or JPEG, up to 10 MB\. We read from it: Full name, Valid until\./),
     ).toBeInTheDocument();
-    expect(screen.getByText('PDF or JPEG, up to 10 MB')).toBeInTheDocument();
-    expect(screen.getByText('We read from it: Full name, Valid until.')).toBeInTheDocument();
-    expect(screen.getByText('A whole number in RON, at least 1')).toBeInTheDocument();
-    expect(screen.getByText('As in the contract.')).toBeInTheDocument();
-    expect(screen.getByText('Text, on several lines, up to 500 characters')).toBeInTheDocument();
-    expect(screen.getAllByText('Optional')).toHaveLength(1); // the note, not the price
-    expect(screen.queryByRole('button', { name: /send|submit/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Your identity card')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Price/)).toHaveAccessibleDescription(
+      'As in the contract. · A whole number in RON, at least 1',
+    );
+    expect(screen.getByLabelText(/^Note/)).toHaveAccessibleDescription(
+      'Text, on several lines, up to 500 characters',
+    );
+    expect(screen.getByRole('button', { name: 'Send application' })).toBeInTheDocument();
   });
 
   it('says so when there is no case type with that id', async () => {
@@ -214,6 +278,103 @@ describe('starting an application', () => {
 
     expect(await link('Sign in')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
+  });
+});
+
+describe('sending an application', () => {
+  it('lists every problem before sending, and sends nothing', async () => {
+    open('/applications/new/car-sale', APPLICANT);
+    await userEvent.type(await screen.findByLabelText(/^Price/), '0.5');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send application' }));
+
+    expect(await screen.findByText('There are 2 problems')).toBeInTheDocument();
+    expect(screen.getByText('Your identity card: Attach this document.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Price/)).toHaveAccessibleDescription(/Must be a whole number\./);
+    expect(screen.getByLabelText(/^Price/)).toHaveAttribute('aria-invalid', 'true');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('sends the values and files with its key, then lists the application', async () => {
+    const { router } = open('/applications/new/car-sale', APPLICANT);
+    await fillIn();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send application' }));
+
+    expect(await screen.findByText('Application sent')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/applications');
+    expect(screen.getByRole('link', { name: 'Sell a car' })).toHaveAttribute(
+      'href',
+      `/applications/${SENT.id}`,
+    );
+    expect(send).toHaveBeenCalledWith(
+      { caseTypeId: 'car-sale', version: 1, values: { price: 25000 } },
+      { 'id-card': ID_CARD },
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+    );
+  });
+
+  it('shows the API’s problems next to their fields', async () => {
+    answer({
+      kind: 'invalid',
+      problems: [{ at: 'documents.id-card', message: 'Must be a PDF or JPEG.' }],
+    });
+    open('/applications/new/car-sale', APPLICANT);
+    await fillIn();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send application' }));
+
+    expect(await screen.findByText('There is 1 problem')).toBeInTheDocument();
+    expect(screen.getByText('Your identity card: Must be a PDF or JPEG.')).toBeInTheDocument();
+  });
+
+  it('sends again with the same key after a failure, so it can’t make two', async () => {
+    answer(new TypeError('Failed to fetch'));
+    open('/applications/new/car-sale', APPLICANT);
+    await fillIn();
+    await userEvent.click(screen.getByRole('button', { name: 'Send application' }));
+    expect(await screen.findByText(/We couldn’t send it/)).toBeInTheDocument();
+
+    answer({ kind: 'sent', application: SENT });
+    await userEvent.click(screen.getByRole('button', { name: 'Send application' }));
+
+    expect(await screen.findByText('Application sent')).toBeInTheDocument();
+    const keys = send.mock.calls.map(([, , key]) => key);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it('asks for a reload when the form has changed since it was opened', async () => {
+    answer({ kind: 'outdated' });
+    open('/applications/new/car-sale', APPLICANT);
+    await fillIn();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send application' }));
+
+    expect(
+      await screen.findByText(/This form has changed since you opened it/),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('an application', () => {
+  it('shows what was sent, with the case type’s labels', async () => {
+    open(`/applications/${SENT.id}`, APPLICANT);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Sell a car' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Received: we’re checking it')).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: 'Price' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: '25000' })).toBeInTheDocument();
+    expect(screen.getByText(/Your identity card/)).toBeInTheDocument();
+    expect(screen.getByText('(JPEG, 2 KB)')).toBeInTheDocument();
+  });
+
+  it('says so when the applicant has none with that id', async () => {
+    open('/applications/00000000-0000-4000-8000-000000000000', APPLICANT);
+
+    expect(await screen.findByRole('heading', { name: 'Not found' })).toBeInTheDocument();
   });
 });
 

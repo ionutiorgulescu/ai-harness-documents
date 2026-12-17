@@ -8,3 +8,7 @@
 # The session key's local development default, public on purpose: application.yaml has the same
 # value as its default, and says to set a new one anywhere else (ADR 0021).
 b8117261a1d7e3cf377a282324193a2f8dd12a3b:.env.example:generic-api-key:41
+
+# A made-up idempotency key (a random UUID) that the web client's test sent. The test now makes a
+# new one each run.
+350fbf29227b1bfe7dd7c3feab711db9c270db9f:apps/web/src/api/client.test.ts:generic-api-key:12

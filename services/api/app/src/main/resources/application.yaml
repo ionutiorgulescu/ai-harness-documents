@@ -25,6 +25,27 @@ spring:
     password: ${POSTGRES_PASSWORD:documents}
     placeholders:
       appRole: ${APP_DB_USER:documents_app} # the role V1 grants row access to
+  # Email through Brevo's SMTP relay, as Keycloak sends (ADR 0010, 0030). Without a login and key
+  # the outbox keeps retrying the emails; nothing else stops.
+  mail:
+    host: smtp-relay.brevo.com
+    port: 587
+    username: ${BREVO_SMTP_LOGIN:}
+    password: ${BREVO_SMTP_KEY:}
+    properties:
+      '[mail.smtp.auth]': true
+      '[mail.smtp.starttls.enable]': true
+      '[mail.smtp.starttls.required]': true
+      '[mail.smtp.connectiontimeout]': 10000
+      '[mail.smtp.timeout]': 10000
+      '[mail.smtp.writetimeout]': 10000
+  # Uploads (ADR 0027): Spring's own ceilings, above the 25 MB a case type may allow per file, so a
+  # case type's limit is the one applicants meet. Files are kept on disk while a request is read.
+  servlet:
+    multipart:
+      max-file-size: 26MB
+      max-request-size: 100MB
+      file-size-threshold: 0
   # Sign-in sessions live in Postgres (ADR 0021); the table comes from Flyway (V2), not from
   # Spring Session itself, so the schema owner creates it and the app role only uses its rows.
   session:
@@ -45,12 +66,34 @@ server:
         same-site: lax # not sent on requests other sites start, except following a link
         secure: ${COOKIE_SECURE:false} # true wherever the app is served over HTTPS
 
-# Signing in with Keycloak (ADR 0019, 0020, 0021).
+# The app's own settings.
 documents:
+  # S3 and SQS on LocalStack (pnpm infra:up), created by infra/localstack/ready.d (ADR 0006, 0007).
+  aws:
+    endpoint: ${LOCALSTACK_ENDPOINT:http://127.0.0.1:4567} # leave empty on AWS
+    region: ${AWS_REGION:eu-central-1}
+    bucket: documents
+    queue: applications
+  # Sending applications (ADR 0027): "today" for date limits is the applicants' day, not UTC's.
+  applications:
+    time-zone: Europe/Bucharest
+  # The outbox relay (ADR 0028): how often it looks for rows to send, how many it takes at once,
+  # and how long it waits after a failure (doubling each time, up to the most).
+  outbox:
+    poll-every: 2s
+    batch-size: 20
+    first-retry-after: 10s
+    longest-retry-after: 10m
+    scheduled: true # the tests turn it off and run passes themselves
+  # Emails (ADR 0010): the sender, verified in Brevo.
+  emails:
+    from: ${EMAIL_FROM:no-reply@example.test}
+    from-name: Document checks
   # Case types: the files under case-types/, packed into the jar with their schema (ADR 0024, 0025).
   case-types:
     location: ${CASE_TYPES_LOCATION:classpath:case-types/}
     schema: classpath:contracts/case-type.schema.json
+  # Signing in with Keycloak (ADR 0019, 0020, 0021).
   auth:
     keycloak-url: ${KEYCLOAK_URL:http://127.0.0.1:8180} # as browsers reach it; also the token issuer
     keycloak-backchannel-url: ${KEYCLOAK_BACKCHANNEL_URL:${KEYCLOAK_URL:http://127.0.0.1:8180}} # as this API reaches it
@@ -77,6 +120,9 @@ management:
     web:
       exposure:
         include: health # only /actuator/health; every other Actuator endpoint stays off
+  health:
+    mail:
+      enabled: false # Brevo being away is the outbox's to wait out, not a reason to restart (ADR 0030)
   endpoint:
     health:
       probes:
