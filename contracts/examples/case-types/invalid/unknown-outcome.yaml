@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../../case-type.schema.json
+# error: /rules/model/0/ifFails must be one of
+id: bad
+version: 1
+title: Bad example
+documents:
+  - id: doc
+    title: A document
+    accept: [application/pdf]
+    maxSizeMb: 5
+form: []
+rules:
+  model:
+    - id: signed
+      document: doc
+      question: Is it signed?
+      ifFails: warn
+      reason: It may not be signed.

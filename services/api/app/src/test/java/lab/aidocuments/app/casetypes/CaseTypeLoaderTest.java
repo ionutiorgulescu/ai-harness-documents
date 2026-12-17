@@ -47,7 +47,7 @@ class CaseTypeLoaderTest {
         var caseTypes = new CaseTypeLoader()
                 .load(new CaseTypeProperties("classpath:case-types/", SCHEMA))
                 .caseTypes();
-        assertThat(caseTypes.latest("car-sale")).map(CaseType::version).contains(1);
+        assertThat(caseTypes.latest("car-sale")).map(CaseType::version).contains(2);
     }
 
     @Test
@@ -94,7 +94,7 @@ class CaseTypeLoaderTest {
     @Test
     void every_problem_in_every_file_is_reported_at_once() throws IOException {
         write("car-sale/1.yaml", caseType("car-sale", 1).replace("maxSizeMb: 5", "maxSizeMb: 500"));
-        write("bike-sale/1.yaml", caseType("bike-sale", 1).replace("form: []", "form: []\nrules: []"));
+        write("bike-sale/1.yaml", caseType("bike-sale", 1).replace("form: []", "form: []\nadvice: []"));
 
         assertThatThrownBy(() -> new CaseTypeLoader().load(properties()))
                 .isInstanceOfSatisfying(
@@ -102,7 +102,7 @@ class CaseTypeLoaderTest {
                         e -> assertThat(e.problems())
                                 .extracting(FileProblem::toString)
                                 .containsExactly(
-                                        "case-types/bike-sale/1.yaml:10  /  unknown key \"rules\" (misspelt, or not allowed here)",
+                                        "case-types/bike-sale/1.yaml:10  /  unknown key \"advice\" (misspelt, or not allowed here)",
                                         "case-types/car-sale/1.yaml:8  /documents/0/maxSizeMb  must be <= 25"));
     }
 

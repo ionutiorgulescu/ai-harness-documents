@@ -54,13 +54,16 @@ class CaseTypeVersionLedgerTest {
 
     @Test
     void start_up_recorded_the_packed_versions_with_their_files_hash() throws IOException {
-        String hash =
+        String first =
                 CaseTypeLoader.sha256(new ClassPathResource("case-types/car-sale/1.yaml").getContentAsByteArray());
+        String second =
+                CaseTypeLoader.sha256(new ClassPathResource("case-types/car-sale/2.yaml").getContentAsByteArray());
 
         assertThat(rows.findAll())
                 .filteredOn(row -> row.caseTypeId().equals("car-sale"))
                 .extracting(CaseTypeVersionRow::version, CaseTypeVersionRow::sha256)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple(1, hash));
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple(1, first), org.assertj.core.groups.Tuple.tuple(2, second));
     }
 
     @Test

@@ -110,10 +110,11 @@ class OutboxRelayTest extends ApiTest {
                                 "application",
                                 "blob",
                                 "application/json",
-                                ("{\"caseTypeId\":\"car-sale\",\"version\":1,\"values\":" + values + "}")
+                                ("{\"caseTypeId\":\"car-sale\",\"version\":2,\"values\":" + values + "}")
                                         .getBytes(StandardCharsets.UTF_8)),
                         new Browser.Part("document:id-card", "id.png", "image/png", PNG),
-                        new Browser.Part("document:sale-contract", "c.pdf", "application/pdf", PDF)));
+                        new Browser.Part("document:sale-contract", "c.pdf", "application/pdf", PDF),
+                        new Browser.Part("document:tax-certificate", "t.pdf", "application/pdf", PDF)));
         assertThat(sent.statusCode()).as(sent.body()).isEqualTo(201);
         String id = JSON.readTree(sent.body()).path("id").asString();
 

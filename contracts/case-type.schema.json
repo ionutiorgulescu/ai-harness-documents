@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/ionutiorgulescu/ai-harness-documents/contracts/case-type.schema.json",
   "title": "Case type",
-  "description": "One process: the documents an application needs and the form the applicant fills in (ADR 0004, 0024). One file per version, never edited once published (ADR 0025). Changes to this schema must keep every published version valid.",
+  "description": "One process: the documents an application needs, the form the applicant fills in, and the rules the agent checks (ADR 0004, 0024, 0033). One file per version, never edited once published (ADR 0025). Changes to this schema must keep every published version valid.",
   "type": "object",
   "required": ["id", "version", "title", "documents", "form"],
   "properties": {
@@ -33,6 +33,28 @@
       "type": "array",
       "items": { "$ref": "#/$defs/field" },
       "description": "The fields the applicant fills in, in the order they are shown."
+    },
+    "rules": {
+      "type": "object",
+      "properties": {
+        "fixed": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/fixedRule" },
+          "description": "Checks run in code on the fields read and filled in (ADR 0005)."
+        },
+        "model": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/modelRule" },
+          "description": "Questions the model answers about one document, quoting its evidence (ADR 0005)."
+        },
+        "escalate": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/escalation" },
+          "description": "When an admin decides, whatever the rules above say."
+        }
+      },
+      "additionalProperties": false,
+      "description": "What the agent checks, grouped by kind (ADR 0033). A case type without rules is only stored, never decided."
     }
   },
   "additionalProperties": false,
@@ -216,6 +238,81 @@
           }
         }
       }
+    },
+
+    "fieldRef": {
+      "type": "string",
+      "pattern": "^(today|[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*(-[a-z0-9]+)*)$",
+      "description": "A value a rule looks at: \"form.<field id>\", \"<document id>.<field id>\" for a field read from a document, or \"today\"."
+    },
+    "ifFails": {
+      "enum": ["reject", "admin"],
+      "description": "What a failure leads to: \"reject\" refuses the application, giving the reason to the applicant; \"admin\" sends it to an admin. An unsure result always goes to an admin."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "\\S",
+      "description": "Shown when the rule fails: to the applicant if it rejects, to the admin otherwise."
+    },
+    "fixedRule": {
+      "type": "object",
+      "required": ["id", "check", "fields", "ifFails", "reason"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id", "description": "Unique among the case type's rules." },
+        "check": {
+          "$ref": "#/$defs/id",
+          "description": "The name of a fixed check in the API's core; the API refuses a name it doesn't know."
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/fieldRef" },
+          "description": "The values the check looks at, in the order the check expects."
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "For checks about time between two dates: the most days allowed."
+        },
+        "max": {
+          "type": "number",
+          "description": "For checks about an amount: the largest value allowed."
+        },
+        "ifFails": { "$ref": "#/$defs/ifFails" },
+        "reason": { "$ref": "#/$defs/reason" }
+      },
+      "additionalProperties": false
+    },
+    "modelRule": {
+      "type": "object",
+      "required": ["id", "document", "question", "ifFails", "reason"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id", "description": "Unique among the case type's rules." },
+        "document": {
+          "$ref": "#/$defs/id",
+          "description": "The document the question is about."
+        },
+        "question": {
+          "$ref": "#/$defs/help",
+          "description": "A yes-or-no question; \"yes\" passes. The answer must quote its evidence from the document."
+        },
+        "ifFails": { "$ref": "#/$defs/ifFails" },
+        "reason": { "$ref": "#/$defs/reason" }
+      },
+      "additionalProperties": false
+    },
+    "escalation": {
+      "type": "object",
+      "required": ["when"],
+      "properties": {
+        "when": {
+          "enum": ["any-unsure", "field-not-read"],
+          "description": "\"any-unsure\": a rule couldn't decide; \"field-not-read\": a field to read from a document couldn't be read."
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

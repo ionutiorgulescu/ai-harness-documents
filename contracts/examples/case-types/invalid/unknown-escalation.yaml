@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../../../case-type.schema.json
+# error: /rules/escalate/0/when must be one of
+id: bad
+version: 1
+title: Bad example
+documents:
+  - id: doc
+    title: A document
+    accept: [application/pdf]
+    maxSizeMb: 5
+form: []
+rules:
+  escalate:
+    - when: always

@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../case-type.schema.json
+# error: /rules/fixed/0/days must be >= 1
+id: bad
+version: 1
+title: Bad example
+documents:
+  - id: doc
+    title: A document
+    accept: [application/pdf]
+    maxSizeMb: 5
+form: []
+rules:
+  fixed:
+    - id: one
+      check: within-days-before
+      fields: [doc.a, today]
+      days: 0
+      ifFails: admin
+      reason: Too far apart.

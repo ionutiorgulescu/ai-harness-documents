@@ -5,11 +5,16 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 
-/** A clock the tests move forward, so "8 hours later" takes no time. */
+/**
+ * A clock the tests move forward, so "8 hours later" takes no time. It keeps whole microseconds,
+ * as Postgres does: on Linux {@code Instant.now()} has nanoseconds, which Postgres rounds up while
+ * the relay rounds down, so a row could be due to one and not to the other.
+ */
 final class MutableClock extends Clock {
 
-    private volatile Instant now = Instant.now();
+    private volatile Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
 
     void advance(Duration duration) {
         now = now.plus(duration);

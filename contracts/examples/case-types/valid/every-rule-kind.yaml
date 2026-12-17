@@ -1,0 +1,65 @@
+# yaml-language-server: $schema=../../../case-type.schema.json
+# Each kind of rule, each argument a fixed check can take, and both outcomes (ADR 0033).
+id: every-rule-kind
+version: 1
+title: Every rule kind
+documents:
+  - id: id-card
+    title: An identity document
+    accept: [application/pdf]
+    maxSizeMb: 5
+    read:
+      - id: number
+        label: Number
+        type: text
+      - id: valid-until
+        label: Valid until
+        type: date
+  - id: receipt
+    title: A receipt
+    accept: [application/pdf]
+    maxSizeMb: 5
+    read:
+      - id: amount
+        label: Amount
+        type: number
+      - id: paid-on
+        label: Paid on
+        type: date
+form:
+  - id: number
+    label: Your document's number
+    type: text
+rules:
+  fixed:
+    - id: same-number
+      check: same-text
+      fields: [form.number, id-card.number]
+      ifFails: reject
+      reason: The number you typed is not the one on your document.
+    - id: not-expired
+      check: not-before
+      fields: [id-card.valid-until, today]
+      ifFails: reject
+      reason: Your document has expired.
+    - id: recent
+      check: within-days-before
+      fields: [receipt.paid-on, today]
+      days: 30
+      ifFails: admin
+      reason: The receipt is more than 30 days old.
+    - id: small-amount
+      check: at-most
+      fields: [receipt.amount]
+      max: 100
+      ifFails: admin
+      reason: The amount is over 100.
+  model:
+    - id: signed
+      document: receipt
+      question: Is the receipt signed?
+      ifFails: admin
+      reason: The receipt may not be signed.
+  escalate:
+    - when: any-unsure
+    - when: field-not-read

@@ -9,6 +9,7 @@ import lab.aidocuments.core.casetypes.DateLimit;
 import lab.aidocuments.core.casetypes.DocumentType;
 import lab.aidocuments.core.casetypes.Field;
 import lab.aidocuments.core.casetypes.Problem;
+import lab.aidocuments.core.casetypes.Rules;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
@@ -49,8 +50,53 @@ final class CaseTypeMapper {
                 root.get("title").asString(),
                 text(root, "description"),
                 documents,
-                form);
+                form,
+                rules(root.path("rules")));
         return new Mapped(caseType, List.of());
+    }
+
+    private static Rules rules(JsonNode node) {
+        List<Rules.Fixed> fixed = new ArrayList<>();
+        node.path("fixed").forEach(rule -> {
+            List<String> fields = new ArrayList<>();
+            rule.path("fields").forEach(field -> fields.add(field.asString()));
+            fixed.add(new Rules.Fixed(
+                    rule.get("id").asString(),
+                    rule.get("check").asString(),
+                    fields,
+                    rule.has("days") ? rule.get("days").asInt() : null,
+                    decimal(rule, "max"),
+                    ifFails(rule),
+                    rule.get("reason").asString()));
+        });
+        List<Rules.Model> model = new ArrayList<>();
+        node.path("model")
+                .forEach(rule -> model.add(new Rules.Model(
+                        rule.get("id").asString(),
+                        rule.get("document").asString(),
+                        rule.get("question").asString(),
+                        ifFails(rule),
+                        rule.get("reason").asString())));
+        List<Rules.Escalation> escalate = new ArrayList<>();
+        node.path("escalate")
+                .forEach(rule -> escalate.add(escalation(rule.get("when").asString())));
+        return new Rules(fixed, model, escalate);
+    }
+
+    private static Rules.IfFails ifFails(JsonNode rule) {
+        return switch (rule.get("ifFails").asString()) {
+            case "reject" -> Rules.IfFails.REJECT;
+            case "admin" -> Rules.IfFails.ADMIN;
+            default -> throw new IllegalStateException("the schema allows no ifFails " + rule.get("ifFails"));
+        };
+    }
+
+    private static Rules.Escalation escalation(String when) {
+        return switch (when) {
+            case "any-unsure" -> Rules.Escalation.ANY_UNSURE;
+            case "field-not-read" -> Rules.Escalation.FIELD_NOT_READ;
+            default -> throw new IllegalStateException("the schema allows no escalation " + when);
+        };
     }
 
     private static List<Field> fields(JsonNode nodes, String path, List<Problem> problems) {

@@ -8,8 +8,8 @@ The first process is a **car sale (seller side)**: a Romanian ID document and a 
 contract, both PDFs. The app is not tied to it: every process is a **case type**, so other
 documents and other rules can be added later without changing the code.
 
-Status: phases 1 (the walking skeleton), 2 (login) and 3 (case types) done and merged; phase 4
-(submitting an application) planned. Each phase is detailed and agreed before any code is written.
+Status: phases 1 (the walking skeleton), 2 (login), 3 (case types) and 4 (submitting an
+application) done and merged; phase 5 (rules for the car sale) done, in review. Each phase is detailed and agreed before any code is written.
 
 ## 1. Decisions so far
 
@@ -48,6 +48,8 @@ was chosen and the trade-offs accepted. New decisions get an ADR in the same pul
 | AWS in code and tests | The AWS SDK v2 directly; tests run against a real LocalStack with a CI auth token.                                                                                        | [0029](../adr/0029-aws-sdk-and-localstack-in-tests.md)                                        |
 | Email from the API    | Brevo's SMTP relay, with the same login and key Keycloak uses.                                                                                                            | [0030](../adr/0030-api-email-over-brevo-smtp.md)                                              |
 | Sending twice         | An idempotency key from the form; a repeat gets the application already saved.                                                                                            | [0031](../adr/0031-idempotency-key-for-sending.md)                                            |
+| Car-sale process      | The seller leaving the local tax records: ID card, sale contract, tax attestation certificate.                                                                            | [0032](../adr/0032-car-sale-seller-leaves-tax-records.md)                                     |
+| Rule format           | Grouped by kind; each rule says whether its failure rejects or goes to an admin.                                                                                          | [0033](../adr/0033-rule-format.md)                                                            |
 
 ## 2. Case types
 
@@ -83,7 +85,8 @@ Decided:
    application saved in Postgres, a message on SQS, the "we're processing it" email via Brevo.
    Detailed in [phase-4-applications.md](phase-4-applications.md).
 5. **Rules for the car sale:** a working session to decide the form fields and the checks for
-   the ID card and the contract, written into the car-sale case type.
+   the ID card and the contract, written into the car-sale case type. Detailed in
+   [phase-5-car-sale-rules.md](phase-5-car-sale-rules.md).
 6. **Reading the documents:** text and fields pulled out of the PDFs through the gateway (OCR or
    a vision model), driven by the fields the case type asks for.
 7. **The agent and its harness:** a worker reads from SQS, runs the case type's fixed and model
@@ -98,12 +101,12 @@ Decided:
 
 ## 4. Open questions
 
-- **Who applies, and to do what?** The applicant is the seller. In Romania the seller usually
-  declares the sale to the local tax office, and the buyer registers the car (transcriere).
-  Which process is this? Settled in phase 5.
-- **Form fields and checks** for the car sale: phase 5.
+- ~~**Who applies, and to do what?**~~ The seller, leaving the local tax records
+  ([0032](../adr/0032-car-sale-seller-leaves-tax-records.md)).
+- ~~**Form fields and checks** for the car sale.~~ Version 1's four fields; the checks in
+  [0032](../adr/0032-car-sale-seller-leaves-tax-records.md).
 - **Format of case-type files:** YAML, against a JSON Schema ([phase 3](phase-3-case-types.md)).
-  The format of the rules inside them: phase 5.
+  The rules inside them: grouped by kind ([0033](../adr/0033-rule-format.md)).
 - ~~**Saving to Postgres and sending to SQS consistently.**~~ An outbox table
   ([0028](../adr/0028-outbox-for-messages-and-emails.md)).
 - ~~**Which email address gets notifications.**~~ The account's

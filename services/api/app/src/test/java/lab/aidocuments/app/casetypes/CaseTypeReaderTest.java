@@ -13,6 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import lab.aidocuments.core.casetypes.Field;
+import lab.aidocuments.core.casetypes.Rules;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -65,6 +66,31 @@ class CaseTypeReaderTest {
                     .as("fields are required unless they say otherwise")
                     .isTrue();
         });
+        assertThat(caseType.rules()).as("version 1 has no rules").isEqualTo(Rules.NONE);
+    }
+
+    @Test
+    void version_2_of_the_car_sale_reads_with_its_rules() {
+        var result = READER.read("car-sale/2.yaml", resource("/case-types/car-sale/2.yaml"));
+        assertThat(result).isInstanceOf(CaseTypeReader.Result.Read.class);
+        var caseType = ((CaseTypeReader.Result.Read) result).caseType();
+        assertThat(caseType.documents())
+                .extracting("id")
+                .containsExactly("id-card", "sale-contract", "tax-certificate");
+        Rules rules = caseType.rules();
+        assertThat(rules.fixed()).hasSize(12);
+        assertThat(rules.fixed())
+                .filteredOn(rule -> rule.ifFails() == Rules.IfFails.ADMIN)
+                .extracting(Rules.Fixed::id)
+                .containsExactly("certificate-recent", "filed-in-time");
+        assertThat(rules.fixed())
+                .filteredOn(rule -> rule.id().equals("no-local-debt"))
+                .singleElement()
+                .satisfies(rule -> assertThat(rule.max()).isEqualByComparingTo("0"));
+        assertThat(rules.model())
+                .extracting(Rules.Model::document)
+                .containsExactly("sale-contract", "sale-contract", "id-card", "tax-certificate");
+        assertThat(rules.escalate()).containsExactly(Rules.Escalation.ANY_UNSURE, Rules.Escalation.FIELD_NOT_READ);
     }
 
     @Test

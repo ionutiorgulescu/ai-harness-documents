@@ -50,7 +50,7 @@ class ApplicationsApiTest extends ApiTest {
     }
 
     private static String form(String values) {
-        return "{\"caseTypeId\":\"car-sale\",\"version\":1,\"values\":" + values + "}";
+        return "{\"caseTypeId\":\"car-sale\",\"version\":2,\"values\":" + values + "}";
     }
 
     private static String validValues() {
@@ -70,7 +70,8 @@ class ApplicationsApiTest extends ApiTest {
         return List.of(
                 application(form(validValues())),
                 document("id-card", "id.jpg", "image/jpeg", JPEG),
-                document("sale-contract", "contract.pdf", "application/pdf", PDF));
+                document("sale-contract", "contract.pdf", "application/pdf", PDF),
+                document("tax-certificate", "certificate.pdf", "application/pdf", PDF));
     }
 
     private HttpResponse<String> send(Browser browser, List<Part> parts) {
@@ -116,7 +117,8 @@ class ApplicationsApiTest extends ApiTest {
         assertThat(application.path("documents"))
                 .extracting(document -> document.path("id").asString() + " "
                         + document.path("contentType").asString())
-                .containsExactly("id-card image/jpeg", "sale-contract application/pdf");
+                .containsExactly(
+                        "id-card image/jpeg", "sale-contract application/pdf", "tax-certificate application/pdf");
 
         HttpResponse<String> read = get(browser, "/applications/" + id);
         assertThat(read.statusCode()).isEqualTo(200);
@@ -146,7 +148,7 @@ class ApplicationsApiTest extends ApiTest {
                 .param(id)
                 .query()
                 .listOfRows();
-        assertThat(rows).hasSize(2);
+        assertThat(rows).hasSize(3);
         Map<String, Object> contract = rows.get(1);
         String key = (String) contract.get("s3_key");
         assertThat(key).startsWith("applications/" + id + "/sale-contract/").doesNotContain("contract.pdf");
@@ -178,7 +180,8 @@ class ApplicationsApiTest extends ApiTest {
                                 "sale-contract",
                                 "contract.pdf",
                                 "application/pdf",
-                                "not a pdf".getBytes(StandardCharsets.UTF_8))));
+                                "not a pdf".getBytes(StandardCharsets.UTF_8)),
+                        document("tax-certificate", "certificate.pdf", "application/pdf", PDF)));
 
         assertThat(sent.statusCode()).isEqualTo(400);
         assertThat(sent.headers().firstValue("Content-Type")).hasValue("application/problem+json");
@@ -244,7 +247,7 @@ class ApplicationsApiTest extends ApiTest {
         String id = JSON.readTree(first.body()).path("id").asString();
         assertThat(s3.listObjectsV2(request -> request.bucket("documents").prefix("applications/" + id + "/"))
                         .keyCount())
-                .isEqualTo(2);
+                .isEqualTo(3);
     }
 
     @Test
@@ -294,10 +297,11 @@ class ApplicationsApiTest extends ApiTest {
     }
 
     @Test
-    void a_form_from_another_version_is_a_conflict() {
+    void a_form_from_an_older_version_is_a_conflict() {
+        // Version 1 is still published and loaded, but new applications use the latest (version 2).
         Browser browser = applicant(TestKeycloak.APPLICANT);
         List<Part> parts = new ArrayList<>(validParts());
-        parts.set(0, application("{\"caseTypeId\":\"car-sale\",\"version\":2,\"values\":" + validValues() + "}"));
+        parts.set(0, application("{\"caseTypeId\":\"car-sale\",\"version\":1,\"values\":" + validValues() + "}"));
 
         assertThat(send(browser, parts).statusCode()).isEqualTo(409);
     }
