@@ -9,7 +9,7 @@ vi.hoisted(() => {
   vi.stubGlobal('location', { origin: 'http://localhost:5173' });
 });
 
-const KEY = '6f1c0c3e-8a0e-4c1b-9d5e-2f7a3b4c5d6e';
+const KEY = crypto.randomUUID();
 const FORM = { caseTypeId: 'car-sale', version: 1, values: { price: 25000, owner: true } };
 const ID_CARD = new File(['\xFF\xD8\xFF a photo'], 'id.jpg', { type: 'image/jpeg' });
 
