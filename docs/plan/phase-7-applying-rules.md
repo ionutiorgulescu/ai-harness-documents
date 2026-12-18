@@ -97,6 +97,15 @@ evidence and page, plus the provider, model and timing. Errors are the same prob
 
 _You see:_ the contract, linted, with examples.
 
+**Done (2026-12-17).** `POST /check` is in the gateway's contract, version 1.2.0. A file part and
+one `questions` part per question go in, each with its rule id and text. One answer per question
+comes back, in the same order: `yes` or `no` with its evidence and page, or `unsure` with why
+(`model-unsure`, `no-evidence`, `not-answered`, `unusable-answer`). An answer the gateway can't
+use is `unsure`, so `/check` has no `502`: a provider that declines sends the application to an
+admin instead of retrying it to the dead-letter queue. The error answers `/read` and `/check`
+share are now one set in the contract's components. The conformance test leaves `/check` out
+until 7.3 serves it, as 6.2 did for `/read`.
+
 ### 7.3 The gateway answers
 
 `/check` through Ollama, Claude and the fake provider, reusing the reading's pages and providers.

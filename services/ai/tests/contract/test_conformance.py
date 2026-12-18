@@ -16,12 +16,17 @@ from ai_gateway.config import Settings
 
 CONTRACT = Path(__file__).parents[4] / "contracts" / "ai-gateway.openapi.yaml"
 
+# Described in the contract (step 7.2) and served from step 7.3; until then left out of both
+# checks below. Remove each path from here when the gateway serves it.
+NOT_YET_SERVED = {"/check"}
+
 schema = schemathesis.openapi.from_path(CONTRACT)
 # The fake provider: contract tests never reach a model.
 schema.app = create_app(Settings(ai_provider="fake"))
+served_schema = schema.exclude(path=sorted(NOT_YET_SERVED))
 
 
-@schema.parametrize()
+@served_schema.parametrize()
 # Case is generic over a 4-parameter operation type; spelling it out adds nothing here.
 def test_the_gateway_matches_its_contract(case: Case) -> None:  # type: ignore[type-arg]
     case.call_and_validate()
@@ -34,7 +39,9 @@ def test_every_route_is_in_the_contract() -> None:
     it is compared with the hand-written one.
     """
     served = create_app(Settings(ai_provider="fake")).openapi()["paths"]
-    written = schema.raw_schema["paths"]
+    written = {
+        path: v for path, v in schema.raw_schema["paths"].items() if path not in NOT_YET_SERVED
+    }
     assert {path: sorted(served[path]) for path in served} == {
         path: sorted(written[path]) for path in written
     }
