@@ -135,6 +135,18 @@ unit-tested case by case, with no Spring and no I/O.
 _You see:_ the tests: each rule passing, failing and not run because a field wasn't read, and
 each outcome.
 
+**Done (2026-12-18).** A new `core.deciding` package. `Decider.decide` takes a case type, the
+facts (form values and readings by the names rules use, plus `today`) and the model's answers
+by rule id. It runs every rule and returns a `Decision`: the outcome, each rule's result
+(passed, failed, unsure or not run) and the escalations that apply. A fixed rule's result keeps
+the values it compared, or the fields it found empty. A model rule's result keeps the gateway's
+answer. Any failed `reject` rule rejects, listing every such reason. Otherwise a failed `admin`
+rule or an escalation sends the application to an admin. An unsure or not-run rule always does,
+even when the case type lists no escalation. `field-not-read`, when listed, also counts document
+fields that no rule uses. An unsure rule's reason isn't shown, because it is worded as a
+failure. Core's tests cover each of these cases. An app test runs the published
+`car-sale/2.yaml` on each synthetic case's values, and each case reaches the outcome it expects.
+
 ### 7.5 The worker decides
 
 After reading, the worker loads the readings, runs the fixed checks, sends each document's model
