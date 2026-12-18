@@ -157,6 +157,38 @@ adds the decisions and audit tables and the new statuses, with insert-only grant
 _You see:_ the worker's tests with a fake gateway: accepted, rejected and admin, a repeated message
 and a failing gateway.
 
+**Done (2026-12-18).** After reading, the worker calls an `AfterReading` step, and the new
+`deciding` package implements it. Reading doesn't depend on what comes after it. Deciding:
+
+- moves the status from read to checking;
+- opens the readings and turns them, with the form, into facts;
+- asks `/check` each document's questions, a few documents at once;
+- runs core's `Decider`.
+
+One transaction then saves the decision, the audit steps, the status and, when accepted or
+rejected, the email in the outbox. `today` in the rules is the day the application was sent, in
+the applicants' time zone, as for reading: a filing is late or on time when it is sent, however
+long the queue took. V7 adds:
+
+- `decisions`, one row per application: its primary key is the application, and a repeat
+  inserts nothing;
+- `audit_steps`, one row per fixed rule, model call and model rule, then the outcome: the
+  values compared and the evidence are encrypted with the readings' key and bound to their step;
+- the new statuses, and the `application-decided-email` outbox kind;
+- `applicant_email` on applications (below), filled for earlier applications from their
+  "received" email's outbox row.
+
+The app may only insert into the two new tables. A gateway failure leaves the application
+`checking` and the message on the queue; the retry decides it without reading again. Tests,
+with the shared fake gateway, which now answers `/check` against the contract:
+
+- accepted, with all 20 audit steps and the email;
+- rejected, with the reason in the email;
+- with an admin, with no email;
+- a repeated message;
+- a failing gateway;
+- the insert-only grants.
+
 ### 7.6 The applicant sees the outcome
 
 The contract's statuses, the web app's labels, and the rejection's reasons on the application's
@@ -176,6 +208,13 @@ _You see:_ the ten cases and how many reached the outcome they should.
 Every check, the README's status, the private notes, and the pull request.
 
 _You see:_ the pull request with CI green; then you merge.
+
+## Decided during this phase
+
+- **Where the decision emails go (7.5):** the account's verified address is saved on the
+  application when it is sent (`applicant_email`), as the "received" email already reads it
+  (ADR 0028). The worker has no session to read it from, the outbox row is removed with
+  retention, and asking Keycloak would need a service account in the applicants realm.
 
 ## To decide during this phase
 

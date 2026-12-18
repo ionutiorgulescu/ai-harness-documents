@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 import lab.aidocuments.app.outbox.Jsonb;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.MappedCollection;
 import org.springframework.data.relational.core.mapping.Table;
@@ -16,6 +17,8 @@ import org.springframework.data.relational.core.mapping.Table;
 record ApplicationRow(
         @Id UUID id,
         String applicantSubject,
+        // The account's verified address, for the decision emails (V7); null if it had none.
+        @Nullable String applicantEmail,
         UUID idempotencyKey,
         String caseTypeId,
         int caseTypeVersion,

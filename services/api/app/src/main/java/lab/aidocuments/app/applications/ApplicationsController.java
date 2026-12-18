@@ -147,9 +147,11 @@ class ApplicationsController {
         }
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS); // Postgres keeps microseconds
         OidcUser user = (OidcUser) authentication.getPrincipal();
+        String email = user.getEmail(); // verified by Keycloak at registration
         ApplicationRow row = new ApplicationRow(
                 id,
                 subject,
+                email == null || email.isBlank() ? null : email,
                 key,
                 caseType.id(),
                 caseType.version(),
@@ -158,7 +160,7 @@ class ApplicationsController {
                 now,
                 stored);
         try {
-            store.save(row, outbox(row, caseType, user, now));
+            store.save(row, outbox(row, caseType, now));
         } catch (DataIntegrityViolationException | DbActionExecutionException e) {
             // The same key, sent twice at once: the other copy saved first. Its files are kept,
             // these become orphans (ADR 0031).
@@ -266,15 +268,15 @@ class ApplicationsController {
     }
 
     /** What the outbox sends (ADR 0028): the application to the agent, and the email. */
-    private List<OutboxRow> outbox(ApplicationRow row, CaseType caseType, OidcUser user, Instant now) {
+    private List<OutboxRow> outbox(ApplicationRow row, CaseType caseType, Instant now) {
         List<OutboxRow> rows = new ArrayList<>();
         rows.add(OutboxRow.due(
                 OutboxRow.TO_AGENT,
                 new Jsonb(
                         json.writeValueAsString(Map.of("applicationId", row.id().toString()))),
                 now));
-        String email = user.getEmail(); // verified by Keycloak at registration
-        if (email != null && !email.isBlank()) {
+        String email = row.applicantEmail();
+        if (email != null) {
             rows.add(OutboxRow.due(
                     OutboxRow.RECEIVED_EMAIL,
                     new Jsonb(json.writeValueAsString(Map.of(

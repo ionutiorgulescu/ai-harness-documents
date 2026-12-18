@@ -46,7 +46,11 @@ public class ReadingCodec {
         this.key = new SecretKeySpec(bytes, "AES");
     }
 
-    byte[] seal(byte[] plain, UUID applicationId, String documentId) {
+    /**
+     * Encrypts {@code plain}, bound to the application and the document (or another part of the
+     * application, such as an audit step: any name that isn't a document id).
+     */
+    public byte[] seal(byte[] plain, UUID applicationId, String documentId) {
         byte[] nonce = new byte[NONCE_BYTES];
         random.nextBytes(nonce);
         try {
