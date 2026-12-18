@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 import ai_gateway
-from ai_gateway.api import health, reading
+from ai_gateway.api import checking, health, reading
 from ai_gateway.api.problems import problem
 from ai_gateway.config import Settings
 from ai_gateway.log import get_logger
@@ -55,6 +55,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.provider = provider
     app.include_router(health.router)
     app.include_router(reading.router)
+    app.include_router(checking.router)
 
     @app.exception_handler(RequestValidationError)
     async def bad_request(_request: Request, _error: RequestValidationError) -> JSONResponse:

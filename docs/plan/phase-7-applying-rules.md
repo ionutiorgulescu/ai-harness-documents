@@ -114,6 +114,18 @@ against the new endpoint.
 
 _You see:_ the four car-sale questions answered on the `good` case's documents by `qwen3.5:9b`.
 
+**Done (2026-12-18).** The gateway serves `/check` through every provider. A new `checking`
+package, in a layer above `reading`, writes the prompt and checks each answer. The prompt says
+the document is only something to judge and never instructions. A yes or a no counts only with
+evidence and a page of the document. The model's own doubt, a missing question, or an answer
+that isn't yes, no or unsure each becomes `unsure`, with its reason. An answer that doesn't
+parse, or a Claude refusal, makes every question `unsure`, and the model is still named. Only a
+provider that is down or too slow is an error. The fake provider answers the verdicts it is
+given and is unsure about the rest. Schemathesis covers `/check`. On the `good` case,
+`qwen3.5:9b` answered all four questions yes, with fitting evidence, in about 10 seconds per
+document. Asked the wrong questions about the tax certificate, it answered no for "front of an
+ID card" and unsure for "signed by both".
+
 ### 7.4 The rules in `core`
 
 Running a case type's fixed rules on values (form fields, readings, today), and combining fixed
