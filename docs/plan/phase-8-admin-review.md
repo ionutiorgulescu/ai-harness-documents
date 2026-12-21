@@ -178,6 +178,18 @@ evidence, the form, the readings, buttons to open each file, and approve or reje
 
 _You see:_ the pages, with their tests.
 
+**Done (2026-12-21).** `/admin` lists what waits for a person, oldest first, each with why.
+`/admin/applications/:id` shows, in this order: why it's with you (the rules marked `sentToAdmin`,
+with the values compared or the model's question, answer and evidence), the decision, each
+document with a link that opens the file in a new tab and every field read from it, the details
+the applicant typed, and every rule's result. Labels come from the case type when it is the
+version the application was sent with. Approve and reject each ask for confirmation, since a
+decision can't be undone; reject needs a reason, and a `409` says someone decided first. Both
+admin pages load lazily, so applicants never download them and the main bundle stays under
+Vite's 500 kB warning. `routes.test.tsx` covers the queue, the page's order and content, approve
+with the CSRF token, reject with and without a reason, the conflict, and an applicant sent away
+without the application being fetched.
+
 ### 8.7 Everything together
 
 The synthetic cases the agent sent to a person, reviewed from the browser as an admin: one

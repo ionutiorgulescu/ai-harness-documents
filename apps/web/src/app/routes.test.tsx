@@ -5,6 +5,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   sendApplication,
+  type AdminApplication,
+  type AdminApplicationSummary,
   type Application,
   type CaseType,
   type CaseTypeSummary,
@@ -86,6 +88,80 @@ const WITH_ADMIN: Application = {
   status: 'with-admin',
 };
 
+const QUEUE: AdminApplicationSummary[] = [
+  {
+    id: WITH_ADMIN.id,
+    caseType: { id: 'car-sale', version: 1, title: 'Sell a car' },
+    status: 'with-admin',
+    sentAt: '2026-12-16T12:00:00Z',
+    decidedAt: '2026-12-16T12:01:00Z',
+    sentToAdminBecause: ['Unsure: The contract is signed by both the seller and the buyer.'],
+  },
+];
+
+const REVIEW: AdminApplication = {
+  id: WITH_ADMIN.id,
+  caseType: { id: 'car-sale', version: 1, title: 'Sell a car' },
+  status: 'with-admin',
+  sentAt: '2026-12-16T12:00:00Z',
+  applicantEmail: 'applicant@example.test',
+  values: { price: 25000, note: 'Second owner.' },
+  documents: [
+    {
+      id: 'id-card',
+      title: 'Your identity card',
+      contentType: 'image/jpeg',
+      sizeBytes: 2048,
+      reading: {
+        provider: 'ollama',
+        model: 'a-small-model',
+        fields: [
+          { id: 'full-name', status: 'read', value: 'Ana Test', evidence: 'ANA TEST', page: 1 },
+          { id: 'valid-until', status: 'not-read', reason: 'unreadable' },
+        ],
+      },
+    },
+  ],
+  decision: {
+    outcome: 'with-admin',
+    decidedAt: '2026-12-16T12:01:00Z',
+    escalations: ['any-unsure'],
+  },
+  rules: [
+    {
+      id: 'price-matches',
+      kind: 'fixed',
+      result: 'passed',
+      ifFails: 'reject',
+      reason: 'The price you typed is not the one in the contract.',
+      sentToAdmin: false,
+      check: 'same-number',
+      fields: ['price'],
+      values: [25000, 25000],
+      missing: [],
+    },
+    {
+      id: 'signed-by-both',
+      kind: 'model',
+      result: 'unsure',
+      ifFails: 'reject',
+      reason: 'The contract is signed by both the seller and the buyer.',
+      sentToAdmin: true,
+      document: 'id-card',
+      question: 'Is the contract signed by both the seller and the buyer?',
+      answer: 'unsure',
+      unsureReason: 'The second signature is faint.',
+    },
+  ],
+};
+
+/** The admin's view of REVIEW: decided once a review is posted. */
+let reviewed: AdminApplication = REVIEW;
+/** What `POST …/review` answers with; a test may change it. */
+let reviewStatus = 201;
+/** The bodies the app posted to `…/review`, and the CSRF token each carried. */
+let reviews: { body: unknown; token: string | null }[] = [];
+
 // jsdom 31's Blob can't go into a Request under Vitest 5.1 (Vitest can't read its bytes), so the
 // page tests replace sending; api/client.test.ts checks what goes over the wire, outside jsdom.
 vi.mock('../api/client', async (importOriginal) => ({
@@ -119,6 +195,21 @@ function stubApi(visitor: Visitor) {
     }
     if (path === '/api/logout' && request.method === 'POST') {
       return Promise.resolve(Response.json({ signOutUrl: SIGN_OUT_URL }));
+    }
+    if (path === '/api/admin/applications') return Promise.resolve(Response.json(QUEUE));
+    if (path === `/api/admin/applications/${REVIEW.id}`) {
+      return Promise.resolve(Response.json(reviewed));
+    }
+    if (path === `/api/admin/applications/${REVIEW.id}/review` && request.method === 'POST') {
+      return request.json().then((body: { decision: 'approve' | 'reject'; reason?: string }) => {
+        reviews.push({ body, token: request.headers.get('X-XSRF-TOKEN') });
+        if (reviewStatus !== 201)
+          return Response.json({ title: 'Conflict' }, { status: reviewStatus });
+        const review = { ...body, decidedAt: '2026-12-17T09:00:00Z' };
+        const status = body.decision === 'approve' ? 'accepted' : 'rejected';
+        reviewed = { ...REVIEW, status, review };
+        return Response.json(review, { status: 201 });
+      });
     }
     if (path === '/api/applications') return Promise.resolve(Response.json(saved));
     for (const application of [SENT, REJECTED, WITH_ADMIN]) {
@@ -155,6 +246,9 @@ afterEach(() => {
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
   vi.restoreAllMocks();
   saved = [];
+  reviewed = REVIEW;
+  reviewStatus = 201;
+  reviews = [];
 });
 
 beforeEach(() => {
@@ -226,7 +320,7 @@ describe('the applicant area', () => {
   it('sends an admin to the admin area', async () => {
     const { router } = open('/applications', ADMIN);
 
-    expect(await screen.findByText(/Nothing needs your review/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Waiting for you' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/admin');
     expect(screen.queryByText('Your applications')).not.toBeInTheDocument();
   });
@@ -283,7 +377,7 @@ describe('starting an application', () => {
   it('sends an admin to the admin area, without asking for the case types', async () => {
     const { router, fetch } = open('/applications/new/car-sale', ADMIN);
 
-    expect(await screen.findByText(/Nothing needs your review/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Waiting for you' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/admin');
     const asked = fetch.mock.calls.map(([request]) => new URL(request.url).pathname);
     expect(asked.filter((path) => path.startsWith('/api/case-types'))).toEqual([]);
@@ -435,10 +529,96 @@ describe('the admin area', () => {
     expect(screen.getAllByRole('button', { name: 'Sign out' })).toHaveLength(2); // page and header
   });
 
-  it('shows an admin their area', async () => {
+  it('shows an admin what waits for them, each with why', async () => {
     open('/admin', ADMIN);
 
-    expect(await screen.findByText(/Hello, Alex Admin/)).toBeInTheDocument();
+    expect(await link('Sell a car')).toHaveAttribute('href', `/admin/applications/${REVIEW.id}`);
+    expect(
+      screen.getByText('Unsure: The contract is signed by both the seller and the buyer.'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('reviewing an application', () => {
+  it('shows why it’s here first, then the files, the details and every rule', async () => {
+    open(`/admin/applications/${REVIEW.id}`, ADMIN);
+
+    const headings = (await screen.findAllByRole('heading', { level: 2 })).map(
+      (heading) => heading.textContent,
+    );
+    expect(headings).toEqual([
+      'Why it’s with you',
+      'Your decision',
+      'Documents',
+      'Details the applicant gave',
+      'Every rule',
+    ]);
+    const why = screen.getByRole('region', { name: 'Why it’s with you' });
+    expect(why).toHaveTextContent('The contract is signed by both the seller and the buyer.');
+    expect(why).toHaveTextContent('The second signature is faint.');
+    expect(why).not.toHaveTextContent('The price you typed');
+    expect(screen.getByRole('link', { name: 'Open the file' })).toHaveAttribute(
+      'href',
+      `/api/admin/applications/${REVIEW.id}/documents/id-card`,
+    );
+    expect(screen.getByRole('link', { name: 'Open the file' })).toHaveAttribute('target', '_blank');
+    expect(screen.getByRole('rowheader', { name: 'Full name' })).toBeInTheDocument();
+    expect(screen.getByText(/Not read: unreadable/)).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: 'Price' })).toBeInTheDocument();
+    expect(screen.getByText('Price: 25000 · 25000')).toBeInTheDocument();
+  });
+
+  it('approves only once confirmed, with the CSRF token, then shows the decision', async () => {
+    document.cookie = 'XSRF-TOKEN=a-token';
+    open(`/admin/applications/${REVIEW.id}`, ADMIN);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    expect(reviews).toHaveLength(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, approve' }));
+
+    expect(await screen.findByText('Approved by an admin')).toBeInTheDocument();
+    expect(reviews).toEqual([{ body: { decision: 'approve' }, token: 'a-token' }]);
+  });
+
+  it('rejects only with a reason, which it sends', async () => {
+    open(`/admin/applications/${REVIEW.id}`, ADMIN);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Reject' }));
+    expect(screen.getByText('Write why, for the applicant.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Yes, reject' })).not.toBeInTheDocument();
+
+    await userEvent.type(
+      screen.getByLabelText(/Reason, if you reject/),
+      '  Send the signed page. ',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, reject' }));
+
+    expect(await screen.findByText('Rejected by an admin')).toBeInTheDocument();
+    expect(screen.getByText('Send the signed page.')).toBeInTheDocument();
+    expect(reviews.map((review) => review.body)).toEqual([
+      { decision: 'reject', reason: 'Send the signed page.' },
+    ]);
+  });
+
+  it('says so when someone decided first', async () => {
+    reviewStatus = 409;
+    open(`/admin/applications/${REVIEW.id}`, ADMIN);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, approve' }));
+
+    expect(await screen.findByText('Decided already')).toBeInTheDocument();
+  });
+
+  it('sends an applicant to their own area, without asking for the application', async () => {
+    const { router, fetch } = open(`/admin/applications/${REVIEW.id}`, APPLICANT);
+
+    expect(await screen.findByRole('heading', { name: 'Your applications' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/applications');
+    expect(fetch.mock.calls.map(([request]) => new URL(request.url).pathname)).not.toContain(
+      `/api/admin/applications/${REVIEW.id}`,
+    );
   });
 });
 
