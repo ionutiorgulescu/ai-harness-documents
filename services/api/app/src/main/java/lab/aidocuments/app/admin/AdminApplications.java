@@ -3,11 +3,9 @@ package lab.aidocuments.app.admin;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import lab.aidocuments.app.aws.AwsProperties;
+import lab.aidocuments.app.files.DocumentFiles;
+import lab.aidocuments.app.files.OpenFile;
 import org.springframework.stereotype.Service;
-import software.amazon.awssdk.core.ResponseInputStream;
-import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 
 /**
  * What admins can do with applications (ADR 0043, 0044). The rule that a view of personal data is
@@ -16,19 +14,14 @@ import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 @Service
 class AdminApplications {
 
-    /** A file on its way to an admin: read it once, then close it. */
-    record OpenFile(String name, String contentType, long sizeBytes, ResponseInputStream<GetObjectResponse> content) {}
-
     private final AdminReads reads;
     private final AccessLog log;
-    private final S3Client s3;
-    private final String bucket;
+    private final DocumentFiles files;
 
-    AdminApplications(AdminReads reads, AccessLog log, S3Client s3, AwsProperties aws) {
+    AdminApplications(AdminReads reads, AccessLog log, DocumentFiles files) {
         this.reads = reads;
         this.log = log;
-        this.s3 = s3;
-        this.bucket = aws.bucket();
+        this.files = files;
     }
 
     /** The applications in a status; no personal data, so nothing is logged. */
@@ -52,20 +45,7 @@ class AdminApplications {
     Optional<OpenFile> openDocument(UUID id, String documentId, String admin) {
         return reads.file(id, documentId).map(file -> {
             log.record(admin, AccessLog.Action.OPENED_DOCUMENT, id, documentId);
-            return new OpenFile(
-                    documentId + extension(file.contentType()),
-                    file.contentType(),
-                    file.sizeBytes(),
-                    s3.getObject(request -> request.bucket(bucket).key(file.s3Key())));
+            return files.open(file);
         });
-    }
-
-    private static String extension(String contentType) {
-        return switch (contentType) {
-            case "application/pdf" -> ".pdf";
-            case "image/jpeg" -> ".jpg";
-            case "image/png" -> ".png";
-            default -> "";
-        };
     }
 }

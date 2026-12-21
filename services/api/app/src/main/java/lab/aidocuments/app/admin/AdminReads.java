@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import lab.aidocuments.app.files.StoredFile;
 import lab.aidocuments.app.readings.ReadingCodec;
 import lab.aidocuments.core.casetypes.CaseType;
 import lab.aidocuments.core.casetypes.CaseTypes;
@@ -49,9 +50,6 @@ class AdminReads {
                 > 0;
     }
 
-    /** Where one of an application's files is kept, and what it is. */
-    record StoredFile(String s3Key, String contentType, long sizeBytes) {}
-
     /** The file {@code documentId} of application {@code id}; empty when either is unknown. */
     Optional<StoredFile> file(UUID id, String documentId) {
         return jdbc.sql("""
@@ -59,7 +57,7 @@ class AdminReads {
                         WHERE application_id = ? AND document_id = ?""")
                 .params(id, documentId)
                 .query((row, number) -> new StoredFile(
-                        row.getString("s3_key"), row.getString("content_type"), row.getLong("size_bytes")))
+                        documentId, row.getString("s3_key"), row.getString("content_type"), row.getLong("size_bytes")))
                 .optional();
     }
 

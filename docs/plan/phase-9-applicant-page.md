@@ -66,12 +66,28 @@ The application gains its timeline; a new endpoint serves an applicant's own fil
 
 _You see:_ the contract and the generated web types.
 
+**Done (2026-12-21).** `Application` gains a required `timeline` of `TimelineStep`s (`sent`,
+`read`, `with-admin`, `accepted`, `rejected`, each with `at`). `GET
+/applications/{id}/documents/{documentId}` mirrors the admin's file endpoint, for the owner only,
+with a `404` for anyone else's. The web types are regenerated and the test fixtures have
+timelines. Committed together with 9.3, so no commit has the API answering without the timeline
+the contract requires.
+
 ### 9.3 The API
 
 The timeline built from the stored rows; the file streamed to its owner, `404` for anyone else.
 
 _You see:_ API tests for the timeline at each stage, and for files: one's own, someone else's, an
 unknown one.
+
+**Done (2026-12-21).** `Timelines` builds the steps from what is stored: sent from the
+application, read once every document has a reading (a `HAVING count(*)` that gives no row until
+then), the agent's outcome from the decision, and an admin's review in the same words as the
+agent's. `OwnFiles` opens a file only from the applicant's own application; both areas now share a
+small `files` package (`DocumentFiles` opens from S3, `InlineFile` builds the response).
+`SecurityConfig` lets applicants reach `/applications/*/documents/*`. `ApplicantPageTest` covers
+the timeline just sent, decided, and after a person (each step only `step` and `at`), one's own
+file with its headers and no access-log row, and `404`, `403` and `401` for anyone else.
 
 ### 9.4 The pages
 

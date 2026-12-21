@@ -275,6 +275,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications/{id}/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of the applicant's own files
+         * @description Applicants only. Their file as it was uploaded, streamed from S3 by the API, shown inline
+         *     and never cached (ADR 0046). Not written to the access log: it is their own. Someone else's
+         *     application, or a document it doesn't have, answers `404`, so ids can't be probed.
+         */
+        get: operations["getApplicationDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/applications": {
         parameters: {
             query?: never;
@@ -624,11 +646,35 @@ export interface components {
             values: components["schemas"]["FieldValues"];
             documents: components["schemas"]["SentDocument"][];
             /**
+             * @description The steps it has reached, oldest first, each with when (ADR 0045). Built from what is
+             *     stored, so a step without a recorded time, such as reading starting, isn't in it.
+             */
+            timeline: components["schemas"]["TimelineStep"][];
+            /**
              * @description Only when `rejected`: why. Rejected by the agent, one reason per failed rule, in the
              *     case type's own words, holding no personal data (ADR 0033). Rejected by an admin, the
              *     one reason they wrote (ADR 0043).
              */
             reasons?: string[];
+        };
+        /**
+         * @description A step an application has reached (ADR 0045): `sent`; `read` once every document is read;
+         *     then `accepted` or `rejected`, or `with-admin` and later `accepted` or `rejected`. It
+         *     never says who decided.
+         * @example {
+         *       "step": "sent",
+         *       "at": "2026-12-21T10:24:00Z"
+         *     }
+         * @example {
+         *       "step": "with-admin",
+         *       "at": "2026-12-21T10:26:12Z"
+         *     }
+         */
+        TimelineStep: {
+            /** @enum {string} */
+            step: "sent" | "read" | "with-admin" | "accepted" | "rejected";
+            /** Format: date-time */
+            at: string;
         };
         /** @description A document as stored. Its file's name isn't kept (ADR 0027). */
         SentDocument: {
@@ -1380,6 +1426,46 @@ export interface operations {
             401: components["responses"]["NotSignedIn"];
             403: components["responses"]["Forbidden"];
             /** @description No application of this applicant has that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getApplicationDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ApplicationIdPath"];
+                /** @description The document's id in the case type. */
+                documentId: components["schemas"]["CaseTypeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    /** @description `inline`, with a file name made of the document id, e.g. `id-card.jpg`. */
+                    "Content-Disposition": string;
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            /** @description No application of this applicant has that id, or it has no such document. */
             404: {
                 headers: {
                     [name: string]: unknown;

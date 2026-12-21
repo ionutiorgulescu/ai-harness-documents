@@ -4,9 +4,11 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
+import lab.aidocuments.app.files.InlineFile;
 import lab.aidocuments.core.casetypes.CaseType;
 import lab.aidocuments.core.casetypes.CaseTypes;
 import org.jspecify.annotations.Nullable;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +34,8 @@ class ApplicationsController {
     private final ApplicationSender sender;
     private final ApplicationRows rows;
     private final RejectionReasons reasons;
+    private final Timelines timelines;
+    private final OwnFiles files;
     private final CaseTypes caseTypes;
     private final JsonMapper json;
 
@@ -39,11 +43,15 @@ class ApplicationsController {
             ApplicationSender sender,
             ApplicationRows rows,
             RejectionReasons reasons,
+            Timelines timelines,
+            OwnFiles files,
             CaseTypes caseTypes,
             JsonMapper json) {
         this.sender = sender;
         this.rows = rows;
         this.reasons = reasons;
+        this.timelines = timelines;
+        this.files = files;
         this.caseTypes = caseTypes;
         this.json = json;
     }
@@ -81,13 +89,22 @@ class ApplicationsController {
     ApplicationViews.Full get(@PathVariable UUID id, OAuth2AuthenticationToken authentication) {
         // Someone else's application is "not found" too, so ids can't be probed.
         return rows.findByIdAndApplicantSubject(id, subject(authentication))
-                .map(row -> ApplicationViews.full(row, caseTypeOf(row), reasons.of(row.id()), json))
+                .map(row -> ApplicationViews.full(row, caseTypeOf(row), timelines.of(row), reasons.of(row.id()), json))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such application."));
+    }
+
+    /** One of their own files, streamed (ADR 0046); someone else's is "not found" too. */
+    @GetMapping("/applications/{id}/documents/{documentId}")
+    ResponseEntity<InputStreamResource> document(
+            @PathVariable UUID id, @PathVariable String documentId, OAuth2AuthenticationToken authentication) {
+        return files.open(id, subject(authentication), documentId)
+                .map(InlineFile::response)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such document."));
     }
 
     private ResponseEntity<ApplicationViews.Full> created(ApplicationRow row) {
         return ResponseEntity.created(URI.create("/applications/" + row.id()))
-                .body(ApplicationViews.full(row, caseTypeOf(row), List.of(), json));
+                .body(ApplicationViews.full(row, caseTypeOf(row), timelines.of(row), List.of(), json));
     }
 
     private CaseType caseTypeOf(ApplicationRow row) {

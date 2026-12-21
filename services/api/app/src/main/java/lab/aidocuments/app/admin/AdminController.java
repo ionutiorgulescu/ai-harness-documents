@@ -3,11 +3,9 @@ package lab.aidocuments.app.admin;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import lab.aidocuments.app.files.InlineFile;
 import org.springframework.core.io.InputStreamResource;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -55,17 +53,7 @@ class AdminController {
             @PathVariable UUID id, @PathVariable String documentId, OAuth2AuthenticationToken authentication) {
         return applications
                 .openDocument(id, documentId, admin(authentication))
-                .map(file -> ResponseEntity.ok()
-                        .contentType(MediaType.parseMediaType(file.contentType()))
-                        .contentLength(file.sizeBytes())
-                        .cacheControl(CacheControl.noStore())
-                        .header(
-                                "Content-Disposition",
-                                ContentDisposition.inline()
-                                        .filename(file.name())
-                                        .build()
-                                        .toString())
-                        .body(new InputStreamResource(file.content())))
+                .map(InlineFile::response)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such document."));
     }
 

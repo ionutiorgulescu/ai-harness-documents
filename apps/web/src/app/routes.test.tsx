@@ -74,18 +74,29 @@ const SENT: Application = {
   documents: [
     { id: 'id-card', title: 'Your identity card', contentType: 'image/jpeg', sizeBytes: 2048 },
   ],
+  timeline: [{ step: 'sent', at: '2026-12-16T12:00:00Z' }],
 };
 
 const REJECTED: Application = {
   ...SENT,
   id: '7a2d1d4f-9b1f-4d2c-8e6f-3a8b4c5d6e7f',
   status: 'rejected',
+  timeline: [
+    { step: 'sent', at: '2026-12-16T12:00:00Z' },
+    { step: 'read', at: '2026-12-16T12:00:40Z' },
+    { step: 'rejected', at: '2026-12-16T12:01:10Z' },
+  ],
   reasons: ['The price you typed is not the one in the contract.'],
 };
 const WITH_ADMIN: Application = {
   ...SENT,
   id: '8b3e2e5a-ac2a-4e3d-9f7a-4b9c5d6e7f8a',
   status: 'with-admin',
+  timeline: [
+    { step: 'sent', at: '2026-12-16T12:00:00Z' },
+    { step: 'read', at: '2026-12-16T12:00:40Z' },
+    { step: 'with-admin', at: '2026-12-16T12:01:10Z' },
+  ],
 };
 
 const QUEUE: AdminApplicationSummary[] = [
