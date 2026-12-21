@@ -14,6 +14,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -51,7 +52,7 @@ class ApplicationsController {
     }
 
     @PostMapping(path = "/applications", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    ResponseEntity<?> send(
+    ResponseEntity<ApplicationViews.Full> send(
             MultipartHttpServletRequest request,
             @RequestHeader(name = ApplicationSender.IDEMPOTENCY_KEY, required = false) @Nullable String idempotencyKey,
             OAuth2AuthenticationToken authentication)
@@ -67,8 +68,8 @@ class ApplicationsController {
                 request.getMultiFileMap()));
         return switch (sent) {
             case ApplicationSender.Saved saved -> created(saved.row());
-            case ApplicationSender.Invalid invalid -> invalid(invalid.problems());
-            case ApplicationSender.Outdated _ -> outdated();
+            case ApplicationSender.Invalid invalid -> throw invalid(invalid.problems());
+            case ApplicationSender.Outdated _ -> throw outdated();
         };
     }
 
@@ -92,24 +93,22 @@ class ApplicationsController {
                 .body(ApplicationViews.full(row, caseTypeOf(row), List.of(), json));
     }
 
-    private static ResponseEntity<ProblemDetail> invalid(List<ApplicationProblem> problems) {
+    /** Answered as {@code 400} problem JSON, like a NestJS {@code BadRequestException}. */
+    private static ErrorResponseException invalid(List<ApplicationProblem> problems) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.BAD_REQUEST,
                 problems.size() == 1
                         ? "The application has a problem."
                         : "The application has " + problems.size() + " problems.");
         problem.setProperty("problems", problems);
-        return ResponseEntity.badRequest()
-                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-                .body(problem);
+        return new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, null);
     }
 
-    private static ResponseEntity<ProblemDetail> outdated() {
+    /** Answered as {@code 409} problem JSON, like a NestJS {@code ConflictException}. */
+    private static ErrorResponseException outdated() {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.CONFLICT, "The form has changed since you opened it: reload it and send again.");
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-                .body(problem);
+        return new ErrorResponseException(HttpStatus.CONFLICT, problem, null);
     }
 
     private CaseType caseTypeOf(ApplicationRow row) {
