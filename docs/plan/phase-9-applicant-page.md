@@ -56,6 +56,10 @@ opening their own files.
 
 _You see:_ the ADRs.
 
+**Done (2026-12-21).** ADR 0045 (the timeline from stored rows, polling while the application
+moves, the outcome without who decided) and ADR 0046 (applicants open their own files through the
+API, not logged). ADR 0044 now says its access log leaves those out.
+
 ### 9.2 The contract
 
 The application gains its timeline; a new endpoint serves an applicant's own file.
