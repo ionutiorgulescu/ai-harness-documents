@@ -41,6 +41,19 @@ final class Browser {
         return send(HttpRequest.newBuilder(URI.create(url)).GET().build());
     }
 
+    /** A GET whose body is kept as bytes, for files. */
+    HttpResponse<byte[]> getBytes(String url) {
+        try {
+            return http.send(
+                    HttpRequest.newBuilder(URI.create(url)).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
     HttpResponse<String> post(String url, Map<String, String> headers) {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url)).POST(HttpRequest.BodyPublishers.noBody());
         headers.forEach(request::header);

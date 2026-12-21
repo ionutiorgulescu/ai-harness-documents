@@ -143,6 +143,14 @@ The API streams each uploaded file from S3 to an admin, with its type and name, 
 
 _You see:_ an API test opening a file as an admin, with its access-log row.
 
+**Done (2026-12-21).** `GET /admin/applications/{id}/documents/{documentId}` looks the file up,
+writes an `opened-document` row, then streams it from S3 through the API without holding it in
+memory: its own content type and length, `Content-Disposition: inline` with a name like
+`id-card.jpg`, and `Cache-Control: no-store` (Spring Security adds `nosniff`). An unknown
+application or document is a `404` with no row. `ApiContract` now also checks the headers the
+contract requires, and their value when it names one. `AdminApiTest` gets back exactly the bytes
+uploaded, with the headers and the log row, and is refused as an applicant.
+
 ### 8.5 The decision
 
 Approve or reject with a reason: the review row, the status moving from `with-admin` in the same

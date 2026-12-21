@@ -49,6 +49,20 @@ class AdminReads {
                 > 0;
     }
 
+    /** Where one of an application's files is kept, and what it is. */
+    record StoredFile(String s3Key, String contentType, long sizeBytes) {}
+
+    /** The file {@code documentId} of application {@code id}; empty when either is unknown. */
+    Optional<StoredFile> file(UUID id, String documentId) {
+        return jdbc.sql("""
+                        SELECT s3_key, content_type, size_bytes FROM application_documents
+                        WHERE application_id = ? AND document_id = ?""")
+                .params(id, documentId)
+                .query((row, number) -> new StoredFile(
+                        row.getString("s3_key"), row.getString("content_type"), row.getLong("size_bytes")))
+                .optional();
+    }
+
     /** The applications in {@code status}: waiting for a person oldest first, others newest first. */
     List<AdminViews.Summary> list(Status status) {
         boolean waiting = status == Status.WITH_ADMIN;

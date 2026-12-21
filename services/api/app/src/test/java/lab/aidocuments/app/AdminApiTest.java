@@ -166,6 +166,47 @@ class AdminApiTest extends ApiTest {
         assertThat(entry.has("decidedAt")).isTrue();
     }
 
+    @Test
+    void a_file_is_streamed_as_uploaded_inline_never_cached_and_logged() throws InterruptedException {
+        UUID id = withAdmin();
+
+        HttpResponse<byte[]> response = ApiContract.check(
+                "GET", signedIn("admins").getBytes(api() + "/admin/applications/" + id + "/documents/id-card"));
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).isEqualTo(DecidedApplications.JPEG);
+        assertThat(response.headers().firstValue("content-type")).hasValue("image/jpeg");
+        assertThat(response.headers().firstValue("content-disposition")).hasValue("inline; filename=\"id-card.jpg\"");
+        assertThat(response.headers().allValues("cache-control")).containsExactly("no-store");
+        assertThat(response.headers().firstValue("x-content-type-options")).hasValue("nosniff");
+        List<Map<String, Object>> logged = accessLog(id);
+        assertThat(logged).hasSize(1);
+        assertThat(logged.getFirst())
+                .containsEntry("action", "opened-document")
+                .containsEntry("document_id", "id-card");
+    }
+
+    @Test
+    void a_file_is_only_for_admins_and_only_one_the_application_has() throws InterruptedException {
+        UUID id = withAdmin();
+        Browser admin = signedIn("admins");
+
+        assertThat(ApiContract.check("GET", admin.getBytes(api() + "/admin/applications/" + id + "/documents/passport"))
+                        .statusCode())
+                .isEqualTo(404);
+        assertThat(ApiContract.check(
+                                "GET",
+                                admin.getBytes(
+                                        api() + "/admin/applications/" + UUID.randomUUID() + "/documents/id-card"))
+                        .statusCode())
+                .isEqualTo(404);
+        assertThat(signedIn("applicants")
+                        .getBytes(api() + "/admin/applications/" + id + "/documents/id-card")
+                        .statusCode())
+                .isEqualTo(403);
+        assertThat(accessLog(id)).isEmpty();
+    }
+
     private static JsonNode entry(JsonNode list, UUID id) {
         return list.valueStream()
                 .filter(entry -> entry.path("id").asString().equals(id.toString()))
