@@ -30,8 +30,12 @@ public class GatewayClient {
     private final JsonMapper json;
 
     GatewayClient(ReadingProperties settings, JsonMapper json) {
-        var factory = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
+        // HTTP/1.1 on purpose: the JDK's default asks every plain-http request to upgrade to HTTP/2
+        // (h2c), which the gateway's uvicorn refuses with two warnings each time.
+        var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(Duration.ofSeconds(5))
+                .build());
         factory.setReadTimeout(settings.gatewayTimeout());
         this.http = RestClient.builder()
                 .baseUrl(settings.gatewayUrl().toString())

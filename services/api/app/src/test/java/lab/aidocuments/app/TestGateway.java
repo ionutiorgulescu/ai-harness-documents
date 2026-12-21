@@ -81,6 +81,7 @@ public final class TestGateway {
     }
 
     private static final List<Request> REQUESTS = new CopyOnWriteArrayList<>();
+    private static final List<String> UPGRADES = new CopyOnWriteArrayList<>();
     private static volatile Map<String, Object> values = Map.of();
     private static volatile Map<String, String> verdicts = Map.of();
     private static volatile int failingWith = 0;
@@ -137,6 +138,11 @@ public final class TestGateway {
         checksFailingWith = status;
     }
 
+    /** The {@code Upgrade} headers requests carried; none, when the client speaks plain HTTP/1.1. */
+    public static List<String> upgrades() {
+        return List.copyOf(UPGRADES);
+    }
+
     /** Every request, to either path. */
     public static List<Request> requests() {
         return List.copyOf(REQUESTS);
@@ -148,6 +154,7 @@ public final class TestGateway {
 
     public static void reset() {
         REQUESTS.clear();
+        UPGRADES.clear();
         values = Map.of();
         verdicts = Map.of();
         failingWith = 0;
@@ -158,6 +165,7 @@ public final class TestGateway {
         try (exchange) {
             String contentType =
                     Objects.requireNonNullElse(exchange.getRequestHeaders().getFirst("Content-Type"), "");
+            UPGRADES.addAll(exchange.getRequestHeaders().getOrDefault("Upgrade", List.of()));
             byte[] body = exchange.getRequestBody().readAllBytes();
             Request request = parse(path, contentType, body);
             REQUESTS.add(request);

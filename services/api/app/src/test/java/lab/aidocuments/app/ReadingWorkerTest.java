@@ -102,6 +102,8 @@ class ReadingWorkerTest extends ApiTest {
                 .orElseThrow();
         assertThat(contract.field("signed-on").path("max").asString()).isEqualTo("2026-12-17");
         assertThat(contract.file()).isEqualTo(PDF);
+        // Plain HTTP/1.1: no request offers to upgrade to HTTP/2, which the gateway can't speak.
+        assertThat(TestGateway.upgrades()).isEmpty();
 
         assertThat(queued("applications")).isEmpty(); // the message was deleted
     }
