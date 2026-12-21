@@ -4,17 +4,14 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
-import lab.aidocuments.core.applications.ApplicationProblem;
 import lab.aidocuments.core.casetypes.CaseType;
 import lab.aidocuments.core.casetypes.CaseTypes;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
-import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -68,8 +65,8 @@ class ApplicationsController {
                 request.getMultiFileMap()));
         return switch (sent) {
             case ApplicationSender.Saved saved -> created(saved.row());
-            case ApplicationSender.Invalid invalid -> throw invalid(invalid.problems());
-            case ApplicationSender.Outdated _ -> throw outdated();
+            case ApplicationSender.Invalid invalid -> throw new InvalidApplication(invalid.problems());
+            case ApplicationSender.Outdated _ -> throw new OutdatedForm();
         };
     }
 
@@ -91,24 +88,6 @@ class ApplicationsController {
     private ResponseEntity<ApplicationViews.Full> created(ApplicationRow row) {
         return ResponseEntity.created(URI.create("/applications/" + row.id()))
                 .body(ApplicationViews.full(row, caseTypeOf(row), List.of(), json));
-    }
-
-    /** Answered as {@code 400} problem JSON, like a NestJS {@code BadRequestException}. */
-    private static ErrorResponseException invalid(List<ApplicationProblem> problems) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
-                HttpStatus.BAD_REQUEST,
-                problems.size() == 1
-                        ? "The application has a problem."
-                        : "The application has " + problems.size() + " problems.");
-        problem.setProperty("problems", problems);
-        return new ErrorResponseException(HttpStatus.BAD_REQUEST, problem, null);
-    }
-
-    /** Answered as {@code 409} problem JSON, like a NestJS {@code ConflictException}. */
-    private static ErrorResponseException outdated() {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
-                HttpStatus.CONFLICT, "The form has changed since you opened it: reload it and send again.");
-        return new ErrorResponseException(HttpStatus.CONFLICT, problem, null);
     }
 
     private CaseType caseTypeOf(ApplicationRow row) {
