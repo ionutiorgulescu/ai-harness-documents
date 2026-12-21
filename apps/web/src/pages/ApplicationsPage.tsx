@@ -1,7 +1,9 @@
 import { Alert, Anchor, Badge, Button, Group, List, Stack, Text, Title } from '@mantine/core';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useLoaderData, useLocation } from 'react-router';
 import type { ApplicationSummary, Me } from '../api/client';
 import { usePageTitle } from '../app/usePageTitle';
+import { applicationsQuery } from '../applications/queries';
 import { sentAt, STATUS, STATUS_COLOR } from '../applications/status';
 
 export interface ApplicationsData {
@@ -9,9 +11,16 @@ export interface ApplicationsData {
   applications: ApplicationSummary[];
 }
 
-/** The applicant's area: their applications, newest first, and a way to start another. */
+/**
+ * The applicant's area: their applications, newest first, and a way to start another. Statuses
+ * update themselves while an application is on its way.
+ */
 export function ApplicationsPage() {
-  const { me, applications } = useLoaderData<ApplicationsData>();
+  const loaded = useLoaderData<ApplicationsData>();
+  const { me } = loaded;
+  // The loader filled the cache; this keeps it fresh while an application moves (ADR 0045).
+  const applications =
+    useQuery({ ...applicationsQuery, refetchOnMount: false }).data ?? loaded.applications;
   const sent = (useLocation().state as { sent?: string } | null)?.sent;
   usePageTitle('Your applications');
 

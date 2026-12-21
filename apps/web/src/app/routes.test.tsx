@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -192,6 +192,22 @@ function answer(result: SendResult | Error) {
 
 /** The applications `GET /applications` lists. */
 let saved: Application[] = [];
+/** What `GET /applications/{SENT.id}` answers now: a test moves it along. */
+let sentNow: Application = SENT;
+
+/** SENT once it has been read and accepted. */
+const SENT_ACCEPTED: Application = {
+  ...SENT,
+  status: 'accepted',
+  timeline: [
+    { step: 'sent', at: '2026-12-16T12:00:00Z' },
+    { step: 'read', at: '2026-12-16T12:00:40Z' },
+    { step: 'accepted', at: '2026-12-16T12:01:10Z' },
+  ],
+};
+
+/** Long enough for one poll (3 seconds) to happen. */
+const AFTER_A_POLL = { timeout: 4500 };
 
 type Visitor = Me | 'signed out' | 'api down';
 
@@ -223,7 +239,8 @@ function stubApi(visitor: Visitor) {
       });
     }
     if (path === '/api/applications') return Promise.resolve(Response.json(saved));
-    for (const application of [SENT, REJECTED, WITH_ADMIN]) {
+    if (path === `/api/applications/${SENT.id}`) return Promise.resolve(Response.json(sentNow));
+    for (const application of [REJECTED, WITH_ADMIN]) {
       if (path === `/api/applications/${application.id}`) {
         return Promise.resolve(Response.json(application));
       }
@@ -257,6 +274,7 @@ afterEach(() => {
   document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
   vi.restoreAllMocks();
   saved = [];
+  sentNow = SENT;
   reviewed = REVIEW;
   reviewStatus = 201;
   reviews = [];
@@ -320,6 +338,16 @@ describe('the applicant area', () => {
     expect(await screen.findByRole('heading', { name: 'Your applications' })).toBeInTheDocument();
     expect(screen.getByText('Ana Test', { selector: 'header *' })).toBeInTheDocument();
   });
+
+  it('updates a status by itself while an application is on its way', async () => {
+    saved = [SENT];
+    open('/applications', APPLICANT);
+    expect(await screen.findByText('Received')).toBeInTheDocument();
+
+    saved = [SENT_ACCEPTED];
+
+    expect(await screen.findByText('Accepted', {}, AFTER_A_POLL)).toBeInTheDocument();
+  }, 15_000);
 
   it('sends a signed-out visitor to the home page', async () => {
     const { router } = open('/applications', 'signed out');
@@ -488,9 +516,49 @@ describe('an application', () => {
     expect(screen.getByText('Received')).toBeInTheDocument();
     expect(screen.getByRole('rowheader', { name: 'Price' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: '25000' })).toBeInTheDocument();
-    expect(screen.getByText(/Your identity card/)).toBeInTheDocument();
-    expect(screen.getByText('(JPEG, 2 KB)')).toBeInTheDocument();
+    expect(screen.getByText('(JPEG, 2 KB, opens in a new tab)')).toBeInTheDocument();
   });
+
+  it('links each document to the applicant’s own copy, opened in a new tab', async () => {
+    open(`/applications/${SENT.id}`, APPLICANT);
+
+    const file = await link('Your identity card');
+    expect(file).toHaveAttribute('href', `/api/applications/${SENT.id}/documents/id-card`);
+    expect(file).toHaveAttribute('target', '_blank');
+  });
+
+  it('shows each step it has reached, with when, in order', async () => {
+    open(`/applications/${REJECTED.id}`, APPLICANT);
+
+    const timeline = within(
+      await screen.findByRole('region', { name: 'What has happened' }),
+    ).getAllByRole('listitem');
+    expect(timeline.map((step) => step.textContent)).toEqual([
+      expect.stringMatching(/^Sent 16 December 2026/),
+      expect.stringMatching(/^Documents read 16 December 2026/),
+      expect.stringMatching(/^Not accepted 16 December 2026/),
+    ]);
+    expect(timeline[0]?.querySelector('time')).toHaveAttribute('datetime', '2026-12-16T12:00:00Z');
+  });
+
+  it('moves by itself while on its way, then stops asking', async () => {
+    const { fetch } = open(`/applications/${SENT.id}`, APPLICANT);
+    expect(await screen.findByText('This page updates itself', { exact: false })).toBeVisible();
+    expect(within(screen.getByRole('status')).getByText('Received')).toBeInTheDocument();
+
+    sentNow = SENT_ACCEPTED;
+
+    expect(
+      await within(screen.getByRole('status')).findByText('Accepted', {}, AFTER_A_POLL),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Documents read')).toBeInTheDocument();
+    expect(screen.queryByText('This page updates itself', { exact: false })).toBeNull();
+    const asked = () =>
+      fetch.mock.calls.filter(([request]) => request.url.endsWith(SENT.id)).length;
+    const askedOnceDecided = asked();
+    await new Promise((resolve) => setTimeout(resolve, 3500));
+    expect(asked()).toBe(askedOnceDecided);
+  }, 15_000);
 
   it('says why when it wasn’t accepted', async () => {
     open(`/applications/${REJECTED.id}`, APPLICANT);
@@ -498,7 +566,7 @@ describe('an application', () => {
     expect(
       await screen.findByRole('heading', { level: 2, name: 'Why it wasn’t accepted' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Not accepted')).toBeInTheDocument();
+    expect(within(screen.getByRole('status')).getByText('Not accepted')).toBeInTheDocument();
     expect(
       screen.getByText('The price you typed is not the one in the contract.'),
     ).toBeInTheDocument();
@@ -509,6 +577,7 @@ describe('an application', () => {
 
     expect(await screen.findByText('With a person for review')).toBeInTheDocument();
     expect(screen.getByText(/a person will look at your application/)).toBeInTheDocument();
+    expect(screen.queryByText('This page updates itself', { exact: false })).toBeNull();
     expect(
       screen.queryByRole('heading', { name: 'Why it wasn’t accepted' }),
     ).not.toBeInTheDocument();

@@ -96,6 +96,14 @@ the list while an application is on its way.
 
 _You see:_ the pages, with their tests.
 
+**Done (2026-12-21).** The application's page has a "What has happened" list, each step with a
+`<time>`, and each document links to the applicant's own copy in a new tab. Both queries poll every
+3 seconds (`POLL_MS`) while a status is received, reading, read or checking, through TanStack
+Query's `refetchInterval`, and stop otherwise; the pages read the live query after the loader,
+without fetching again on mount. The status badge is a `role="status"` region, so a change made by
+polling is announced. Page tests: the file link, the timeline in order, the page and the list
+moving on their own, and no more requests once decided.
+
 ### 9.5 Everything together
 
 A synthetic case sent from the browser, followed live to its outcome; its files opened.
@@ -110,6 +118,9 @@ _You see:_ the pull request with CI green; then you merge.
 
 ## Decided during this phase
 
+- **How often to poll (9.4):** every 3 seconds; reading and checking take a minute or two, so that
+  is 20 to 40 small requests per application while it moves.
+
 ## To decide during this phase
 
-- **How often to poll (9.4):** every 2, 3 or 5 seconds.
+Nothing left.
