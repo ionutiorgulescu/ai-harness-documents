@@ -6,7 +6,8 @@ info:
   description: |
     Applicants submit applications and follow them; admins review the ones the agent sends
     them. So far: the health check, signing in and out (phase 2), the case types (phase 3),
-    sending an application (phase 4), following its reading (phase 6) and its outcome (phase 7).
+    sending an application (phase 4), following its reading (phase 6) and its outcome (phase 7),
+    and admins reviewing the applications sent to a person (phase 8).
 
     **Signing in (ADR 0019).** The API is the web app's backend-for-frontend: it does the
     OpenID Connect sign-in with Keycloak and keeps every token itself. The browser only holds
@@ -51,6 +52,11 @@ tags:
     description: The forms one can apply with, and what each asks for
   - name: applications
     description: An applicant's applications, sent with a case type's form and documents
+  - name: admin
+    description: |
+      Admins look at applications and decide the ones the agent sent to a person (ADR 0043).
+      Every view of an application or its files, and every decision, is in an access log
+      (ADR 0044).
 
 paths:
   /actuator/health:
@@ -419,6 +425,159 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
 
+  /admin/applications:
+    get:
+      operationId: adminListApplications
+      tags: [admin]
+      summary: Applications, by status
+      description: |
+        Admins only. Holds no personal data, so listing isn't logged. Without `status`, the
+        applications waiting for a person (`with-admin`), oldest first; with it, those in that
+        status, newest first.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/ApplicationStatus'
+      responses:
+        '200':
+          description: The applications, at most 200.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminApplicationSummaries'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/applications/{id}:
+    get:
+      operationId: adminGetApplication
+      tags: [admin]
+      summary: One application, for review
+      description: |
+        Admins only. Everything that was decided and why: the agent's decision, each rule's
+        result with the values it compared or the model's answer and evidence, the form, the
+        applicant's email, each document's readings, and an admin's review if there is one.
+        Personal data is decrypted for this answer, so opening it is logged first (ADR 0044).
+      parameters:
+        - $ref: '#/components/parameters/ApplicationIdPath'
+      responses:
+        '200':
+          description: The application, as an admin reviews it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminApplication'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NoSuchApplication'
+
+  /admin/applications/{id}/documents/{documentId}:
+    get:
+      operationId: adminGetDocument
+      tags: [admin]
+      summary: One uploaded file
+      description: |
+        Admins only. The file as it was uploaded, streamed from S3 by the API (ADR 0044), shown
+        inline and never cached. Opening it is logged first.
+      parameters:
+        - $ref: '#/components/parameters/ApplicationIdPath'
+        - name: documentId
+          in: path
+          required: true
+          description: The document's id in the case type.
+          schema:
+            $ref: '#/components/schemas/CaseTypeId'
+      responses:
+        '200':
+          description: The file.
+          headers:
+            Content-Disposition:
+              required: true
+              description: '`inline`, with a file name made of the document id, e.g. `id-card.jpg`.'
+              schema:
+                type: string
+            Cache-Control:
+              required: true
+              schema:
+                const: no-store
+          content:
+            application/pdf:
+              schema:
+                type: string
+                contentMediaType: application/pdf
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: image/jpeg
+            image/png:
+              schema:
+                type: string
+                contentMediaType: image/png
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No such application, or it has no document with that id.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /admin/applications/{id}/review:
+    post:
+      operationId: adminReviewApplication
+      tags: [admin]
+      summary: Approve or reject an application sent to a person
+      description: |
+        Admins only, and only for an application `with-admin` (ADR 0043). Approving needs
+        nothing more; rejecting needs a reason, which the applicant sees and is emailed. The
+        status moves to `accepted` or `rejected`, and the email goes through the outbox, in one
+        transaction. The first decision wins: any later one is a `409`, and changes nothing.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/ApplicationIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewRequest'
+      responses:
+        '201':
+          description: Decided; the answer is the review saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+        '400':
+          description: A reject without a reason, or a reason that is too long.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NoSuchApplication'
+        '409':
+          description: |
+            Not `with-admin`: already decided, by an admin or by the agent, or not decided yet.
+            Nothing changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
 components:
   securitySchemes:
     session:
@@ -444,6 +603,12 @@ components:
       schema:
         type: string
         format: uuid
+    ApplicationIdPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ApplicationId'
     Csrf:
       name: X-XSRF-TOKEN
       in: header
@@ -461,6 +626,12 @@ components:
             $ref: '#/components/schemas/Problem'
     Forbidden:
       description: Signed in, but not allowed (the other realm), or the CSRF token is missing.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NoSuchApplication:
+      description: No application has that id.
       content:
         application/problem+json:
           schema:
@@ -793,8 +964,9 @@ components:
           stops here.
         - `checking`: the agent is applying the case type's rules.
         - `accepted`: every rule passed.
-        - `rejected`: a rule that rejects failed; the application's `reasons` say which.
-        - `with-admin`: the agent couldn't decide alone, and an admin will (phase 8).
+        - `rejected`: a rule that rejects failed, or an admin rejected it; the application's
+          `reasons` say why.
+        - `with-admin`: the agent couldn't decide alone, and an admin will (ADR 0043).
       type: string
       enum: [received, reading, read, checking, accepted, rejected, with-admin]
 
@@ -853,8 +1025,9 @@ components:
             $ref: '#/components/schemas/SentDocument'
         reasons:
           description: |
-            Only when `rejected`: why, one reason per failed rule, in the case type's own words
-            (ADR 0033). They hold no personal data.
+            Only when `rejected`: why. Rejected by the agent, one reason per failed rule, in the
+            case type's own words, holding no personal data (ADR 0033). Rejected by an admin, the
+            one reason they wrote (ADR 0043).
           type: array
           minItems: 1
           items:
@@ -879,6 +1052,330 @@ components:
           type: integer
           minimum: 1
       additionalProperties: false
+
+    AdminApplicationSummaries:
+      type: array
+      maxItems: 200
+      items:
+        $ref: '#/components/schemas/AdminApplicationSummary'
+
+    AdminApplicationSummary:
+      description: An application in a list, without personal data.
+      type: object
+      required: [id, caseType, status, sentAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/ApplicationId'
+        caseType:
+          $ref: '#/components/schemas/ApplicationCaseType'
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        sentAt:
+          type: string
+          format: date-time
+        decidedAt:
+          description: When the agent decided it; absent before.
+          type: string
+          format: date-time
+        sentToAdminBecause:
+          description: |
+            When the agent sent it to a person: the reasons of the rules that did, in the case
+            type's own words, and the escalations that applied.
+          type: array
+          items:
+            type: string
+      additionalProperties: false
+      examples:
+        - id: 3f2c1b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b
+          caseType: { id: car-sale, version: 2, title: Sell a car }
+          status: with-admin
+          sentAt: '2026-12-21T08:21:47Z'
+          decidedAt: '2026-12-21T08:23:10Z'
+          sentToAdminBecause:
+            - The sale was more than 30 days ago, so the filing is late.
+
+    AdminApplication:
+      type: object
+      required: [id, caseType, status, sentAt, applicantEmail, values, documents, rules]
+      properties:
+        id:
+          $ref: '#/components/schemas/ApplicationId'
+        caseType:
+          $ref: '#/components/schemas/ApplicationCaseType'
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        sentAt:
+          type: string
+          format: date-time
+        applicantEmail:
+          description: The account's verified address, where the emails go.
+          type: [string, 'null']
+          format: email
+        values:
+          $ref: '#/components/schemas/FieldValues'
+        documents:
+          description: Each document sent, with what was read from it, when it was read.
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminDocument'
+        decision:
+          $ref: '#/components/schemas/AgentDecision'
+        rules:
+          description: |
+            Each rule's result, in the case type's order, fixed then model; empty before the agent
+            decides. Those with `sentToAdmin` are why it is with a person.
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleOutcome'
+        review:
+          $ref: '#/components/schemas/Review'
+      additionalProperties: false
+      examples:
+        - id: 3f2c1b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b
+          caseType: { id: car-sale, version: 2, title: Sell a car }
+          status: with-admin
+          sentAt: '2026-12-21T08:21:47Z'
+          applicantEmail: applicant@example.test
+          values: { vin: WVWZZZ1KZAW000001, plate: B 123 ABC, sold-on: '2026-10-08', price: 14900 }
+          documents:
+            - id: sale-contract
+              title: The sale contract
+              contentType: application/pdf
+              sizeBytes: 48211
+              reading:
+                provider: ollama
+                model: qwen3.5:9b
+                fields:
+                  - id: price
+                    status: read
+                    value: 14900
+                    evidence: Preț 14.900 lei
+                    page: 1
+                  - id: buyer-name
+                    status: not-read
+                    reason: unclear
+          decision:
+            outcome: with-admin
+            decidedAt: '2026-12-21T08:23:10Z'
+            escalations: []
+          rules:
+            - id: same-price
+              kind: fixed
+              result: passed
+              ifFails: reject
+              reason: The price you typed is not the one in the contract.
+              sentToAdmin: false
+              check: same-number
+              fields: [form.price, sale-contract.price]
+              values: [14900, 14900]
+              missing: []
+            - id: filed-in-time
+              kind: fixed
+              result: failed
+              ifFails: admin
+              reason: The sale was more than 30 days ago, so the filing is late.
+              sentToAdmin: true
+              check: within-days-before
+              fields: [form.sold-on, today]
+              values: ['2026-10-08', '2026-12-21']
+              missing: []
+            - id: signed-by-both
+              kind: model
+              result: passed
+              ifFails: admin
+              reason: The contract may not be signed by both parties.
+              sentToAdmin: false
+              document: sale-contract
+              question: Is the contract signed by both the seller and the buyer?
+              answer: yes
+              evidence: Two signatures above "Vânzător" and "Cumpărător"
+              page: 2
+
+    AdminDocument:
+      description: A document as stored (as `SentDocument`), with its reading once it is read.
+      type: object
+      required: [id, title, contentType, sizeBytes]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        contentType:
+          type: string
+          enum: [application/pdf, image/jpeg, image/png]
+        sizeBytes:
+          type: integer
+          minimum: 1
+        reading:
+          $ref: '#/components/schemas/DocumentReading'
+      additionalProperties: false
+
+    DocumentReading:
+      description: What the model read from one document (ADR 0034), decrypted.
+      type: object
+      required: [provider, model, fields]
+      properties:
+        provider:
+          type: string
+          examples: [ollama]
+        model:
+          type: string
+          examples: [qwen3.5:9b]
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldReading'
+      additionalProperties: false
+
+    FieldReading:
+      description: One field read, with the text it was read from and its page, or why it wasn't.
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [read, not-read]
+        value:
+          type: [string, number, boolean]
+        evidence:
+          type: string
+        page:
+          type: integer
+          minimum: 1
+        reason:
+          description: 'When not read: `not-found`, `unclear` or `does-not-fit`.'
+          type: string
+        detail:
+          type: string
+      additionalProperties: false
+
+    AgentDecision:
+      description: The agent's outcome (ADR 0041); absent before it decides.
+      type: object
+      required: [outcome, decidedAt, escalations]
+      properties:
+        outcome:
+          type: string
+          enum: [accepted, rejected, with-admin]
+        decidedAt:
+          type: string
+          format: date-time
+        escalations:
+          description: |
+            Which escalations applied: `any-unsure` (a rule was unsure) or `field-not-read` (a
+            rule couldn't run).
+          type: array
+          items:
+            type: string
+      additionalProperties: false
+
+    RuleOutcome:
+      type: object
+      required: [id, kind, result, ifFails, reason, sentToAdmin]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [fixed, model]
+        result:
+          type: string
+          enum: [passed, failed, unsure, not-run]
+        ifFails:
+          type: string
+          enum: [reject, admin]
+        reason:
+          description: The case type's words for this rule failing.
+          type: string
+        sentToAdmin:
+          description: This rule's result is one the agent sent the application to a person for.
+          type: boolean
+        check:
+          description: 'Fixed rules: the check, e.g. `same-number`.'
+          type: string
+        fields:
+          description: 'Fixed rules: the facts compared, e.g. `form.price`, `sale-contract.price`.'
+          type: array
+          items:
+            type: string
+        values:
+          description: 'Fixed rules: their values, in the same order; decrypted.'
+          type: array
+          items:
+            type: [string, number]
+        missing:
+          description: "Fixed rules: the facts that weren't read, so the rule couldn't run."
+          type: array
+          items:
+            type: string
+        document:
+          description: 'Model rules: the document asked about.'
+          type: string
+        question:
+          description: 'Model rules: the question, as the case type asks it.'
+          type: string
+        answer:
+          description: 'Model rules: what the model answered; `not-asked` when it never was.'
+          type: string
+          enum: [yes, no, unsure, not-asked]
+        evidence:
+          description: 'Model rules answered yes or no: the text quoted from the document; decrypted.'
+          type: string
+        page:
+          type: integer
+          minimum: 1
+        unsureReason:
+          description: 'Model rules answered unsure: why, e.g. `no-evidence`.'
+          type: string
+      additionalProperties: false
+
+    ReviewRequest:
+      oneOf:
+        - type: object
+          required: [decision]
+          properties:
+            decision:
+              const: approve
+          additionalProperties: false
+        - type: object
+          required: [decision, reason]
+          properties:
+            decision:
+              const: reject
+            reason:
+              description: |
+                Why, for the applicant: shown on their page and in the email. Write no one else's
+                data in it.
+              type: string
+              minLength: 1
+              maxLength: 1000
+          additionalProperties: false
+      examples:
+        - decision: approve
+        - decision: reject
+          reason: The contract isn't signed by the buyer. Send it again with both signatures.
+
+    Review:
+      description: An admin's decision (ADR 0043).
+      type: object
+      required: [decision, decidedAt]
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject]
+        reason:
+          description: Only for a reject.
+          type: string
+        decidedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+      examples:
+        - decision: reject
+          reason: The contract isn't signed by the buyer. Send it again with both signatures.
+          decidedAt: '2026-12-22T09:30:00Z'
 
     InvalidApplication:
       description: A `400` for an application that doesn't meet its case type.

@@ -92,6 +92,22 @@ and the decision (approve, or reject with a reason; a conflict when already deci
 
 _You see:_ the contract, linted, with examples.
 
+**Done (2026-12-21).** Four admin endpoints, tagged `admin`:
+
+- `GET /admin/applications`: the queue, `with-admin` oldest first, or any status with
+  `?status=`. Each entry says why it was sent to a person, in the case type's words. It holds
+  no personal data, so listing isn't logged.
+- `GET /admin/applications/{id}`: the review. The applicant's email, the form, each document
+  with its reading, the agent's decision and escalations, every rule's result with its values or
+  the model's answer and evidence, `sentToAdmin` on the rules that sent it there, and the review
+  once there is one. Opening it is logged.
+- `GET /admin/applications/{id}/documents/{documentId}`: the file, inline, `no-store`. Logged.
+- `POST /admin/applications/{id}/review`: approve, or reject with a reason of 1 to 1,000
+  characters. `201` with the review; `409` when the application isn't `with-admin`.
+
+An application's `reasons` now also carry an admin's reason when an admin rejects. The web app's
+types are regenerated; nothing serves the new paths yet.
+
 ### 8.3 The queue and the review
 
 The API serves the queue and one application's review to admins only, decrypting what the review

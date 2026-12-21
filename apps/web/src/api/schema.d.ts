@@ -275,6 +275,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Applications, by status
+         * @description Admins only. Holds no personal data, so listing isn't logged. Without `status`, the
+         *     applications waiting for a person (`with-admin`), oldest first; with it, those in that
+         *     status, newest first.
+         */
+        get: operations["adminListApplications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/applications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One application, for review
+         * @description Admins only. Everything that was decided and why: the agent's decision, each rule's
+         *     result with the values it compared or the model's answer and evidence, the form, the
+         *     applicant's email, each document's readings, and an admin's review if there is one.
+         *     Personal data is decrypted for this answer, so opening it is logged first (ADR 0044).
+         */
+        get: operations["adminGetApplication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/applications/{id}/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One uploaded file
+         * @description Admins only. The file as it was uploaded, streamed from S3 by the API (ADR 0044), shown
+         *     inline and never cached. Opening it is logged first.
+         */
+        get: operations["adminGetDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/applications/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or reject an application sent to a person
+         * @description Admins only, and only for an application `with-admin` (ADR 0043). Approving needs
+         *     nothing more; rejecting needs a reason, which the applicant sees and is emailed. The
+         *     status moves to `accepted` or `rejected`, and the email goes through the outbox, in one
+         *     transaction. The first decision wins: any later one is a `409`, and changes nothing.
+         */
+        post: operations["adminReviewApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -506,8 +595,9 @@ export interface components {
          *       stops here.
          *     - `checking`: the agent is applying the case type's rules.
          *     - `accepted`: every rule passed.
-         *     - `rejected`: a rule that rejects failed; the application's `reasons` say which.
-         *     - `with-admin`: the agent couldn't decide alone, and an admin will (phase 8).
+         *     - `rejected`: a rule that rejects failed, or an admin rejected it; the application's
+         *       `reasons` say why.
+         *     - `with-admin`: the agent couldn't decide alone, and an admin will (ADR 0043).
          * @enum {string}
          */
         ApplicationStatus: "received" | "reading" | "read" | "checking" | "accepted" | "rejected" | "with-admin";
@@ -534,8 +624,9 @@ export interface components {
             values: components["schemas"]["FieldValues"];
             documents: components["schemas"]["SentDocument"][];
             /**
-             * @description Only when `rejected`: why, one reason per failed rule, in the case type's own words
-             *     (ADR 0033). They hold no personal data.
+             * @description Only when `rejected`: why. Rejected by the agent, one reason per failed rule, in the
+             *     case type's own words, holding no personal data (ADR 0033). Rejected by an admin, the
+             *     one reason they wrote (ADR 0043).
              */
             reasons?: string[];
         };
@@ -550,6 +641,277 @@ export interface components {
              */
             contentType: "application/pdf" | "image/jpeg" | "image/png";
             sizeBytes: number;
+        };
+        AdminApplicationSummaries: components["schemas"]["AdminApplicationSummary"][];
+        /**
+         * @description An application in a list, without personal data.
+         * @example {
+         *       "id": "3f2c1b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+         *       "caseType": {
+         *         "id": "car-sale",
+         *         "version": 2,
+         *         "title": "Sell a car"
+         *       },
+         *       "status": "with-admin",
+         *       "sentAt": "2026-12-21T08:21:47Z",
+         *       "decidedAt": "2026-12-21T08:23:10Z",
+         *       "sentToAdminBecause": [
+         *         "The sale was more than 30 days ago, so the filing is late."
+         *       ]
+         *     }
+         */
+        AdminApplicationSummary: {
+            id: components["schemas"]["ApplicationId"];
+            caseType: components["schemas"]["ApplicationCaseType"];
+            status: components["schemas"]["ApplicationStatus"];
+            /** Format: date-time */
+            sentAt: string;
+            /**
+             * Format: date-time
+             * @description When the agent decided it; absent before.
+             */
+            decidedAt?: string;
+            /**
+             * @description When the agent sent it to a person: the reasons of the rules that did, in the case
+             *     type's own words, and the escalations that applied.
+             */
+            sentToAdminBecause?: string[];
+        };
+        /**
+         * @example {
+         *       "id": "3f2c1b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+         *       "caseType": {
+         *         "id": "car-sale",
+         *         "version": 2,
+         *         "title": "Sell a car"
+         *       },
+         *       "status": "with-admin",
+         *       "sentAt": "2026-12-21T08:21:47Z",
+         *       "applicantEmail": "applicant@example.test",
+         *       "values": {
+         *         "vin": "WVWZZZ1KZAW000001",
+         *         "plate": "B 123 ABC",
+         *         "sold-on": "2026-10-08",
+         *         "price": 14900
+         *       },
+         *       "documents": [
+         *         {
+         *           "id": "sale-contract",
+         *           "title": "The sale contract",
+         *           "contentType": "application/pdf",
+         *           "sizeBytes": 48211,
+         *           "reading": {
+         *             "provider": "ollama",
+         *             "model": "qwen3.5:9b",
+         *             "fields": [
+         *               {
+         *                 "id": "price",
+         *                 "status": "read",
+         *                 "value": 14900,
+         *                 "evidence": "Preț 14.900 lei",
+         *                 "page": 1
+         *               },
+         *               {
+         *                 "id": "buyer-name",
+         *                 "status": "not-read",
+         *                 "reason": "unclear"
+         *               }
+         *             ]
+         *           }
+         *         }
+         *       ],
+         *       "decision": {
+         *         "outcome": "with-admin",
+         *         "decidedAt": "2026-12-21T08:23:10Z",
+         *         "escalations": []
+         *       },
+         *       "rules": [
+         *         {
+         *           "id": "same-price",
+         *           "kind": "fixed",
+         *           "result": "passed",
+         *           "ifFails": "reject",
+         *           "reason": "The price you typed is not the one in the contract.",
+         *           "sentToAdmin": false,
+         *           "check": "same-number",
+         *           "fields": [
+         *             "form.price",
+         *             "sale-contract.price"
+         *           ],
+         *           "values": [
+         *             14900,
+         *             14900
+         *           ],
+         *           "missing": []
+         *         },
+         *         {
+         *           "id": "filed-in-time",
+         *           "kind": "fixed",
+         *           "result": "failed",
+         *           "ifFails": "admin",
+         *           "reason": "The sale was more than 30 days ago, so the filing is late.",
+         *           "sentToAdmin": true,
+         *           "check": "within-days-before",
+         *           "fields": [
+         *             "form.sold-on",
+         *             "today"
+         *           ],
+         *           "values": [
+         *             "2026-10-08",
+         *             "2026-12-21"
+         *           ],
+         *           "missing": []
+         *         },
+         *         {
+         *           "id": "signed-by-both",
+         *           "kind": "model",
+         *           "result": "passed",
+         *           "ifFails": "admin",
+         *           "reason": "The contract may not be signed by both parties.",
+         *           "sentToAdmin": false,
+         *           "document": "sale-contract",
+         *           "question": "Is the contract signed by both the seller and the buyer?",
+         *           "answer": "yes",
+         *           "evidence": "Two signatures above \"Vânzător\" and \"Cumpărător\"",
+         *           "page": 2
+         *         }
+         *       ]
+         *     }
+         */
+        AdminApplication: {
+            id: components["schemas"]["ApplicationId"];
+            caseType: components["schemas"]["ApplicationCaseType"];
+            status: components["schemas"]["ApplicationStatus"];
+            /** Format: date-time */
+            sentAt: string;
+            /**
+             * Format: email
+             * @description The account's verified address, where the emails go.
+             */
+            applicantEmail: string | null;
+            values: components["schemas"]["FieldValues"];
+            /** @description Each document sent, with what was read from it, when it was read. */
+            documents: components["schemas"]["AdminDocument"][];
+            decision?: components["schemas"]["AgentDecision"];
+            /**
+             * @description Each rule's result, in the case type's order, fixed then model; empty before the agent
+             *     decides. Those with `sentToAdmin` are why it is with a person.
+             */
+            rules: components["schemas"]["RuleOutcome"][];
+            review?: components["schemas"]["Review"];
+        };
+        /** @description A document as stored (as `SentDocument`), with its reading once it is read. */
+        AdminDocument: {
+            id: string;
+            title: string;
+            /** @enum {string} */
+            contentType: "application/pdf" | "image/jpeg" | "image/png";
+            sizeBytes: number;
+            reading?: components["schemas"]["DocumentReading"];
+        };
+        /** @description What the model read from one document (ADR 0034), decrypted. */
+        DocumentReading: {
+            /** @example ollama */
+            provider: string;
+            /** @example qwen3.5:9b */
+            model: string;
+            fields: components["schemas"]["FieldReading"][];
+        };
+        /** @description One field read, with the text it was read from and its page, or why it wasn't. */
+        FieldReading: {
+            id: string;
+            /** @enum {string} */
+            status: "read" | "not-read";
+            value?: string | number | boolean;
+            evidence?: string;
+            page?: number;
+            /** @description When not read: `not-found`, `unclear` or `does-not-fit`. */
+            reason?: string;
+            detail?: string;
+        };
+        /** @description The agent's outcome (ADR 0041); absent before it decides. */
+        AgentDecision: {
+            /** @enum {string} */
+            outcome: "accepted" | "rejected" | "with-admin";
+            /** Format: date-time */
+            decidedAt: string;
+            /**
+             * @description Which escalations applied: `any-unsure` (a rule was unsure) or `field-not-read` (a
+             *     rule couldn't run).
+             */
+            escalations: string[];
+        };
+        RuleOutcome: {
+            id: string;
+            /** @enum {string} */
+            kind: "fixed" | "model";
+            /** @enum {string} */
+            result: "passed" | "failed" | "unsure" | "not-run";
+            /** @enum {string} */
+            ifFails: "reject" | "admin";
+            /** @description The case type's words for this rule failing. */
+            reason: string;
+            /** @description This rule's result is one the agent sent the application to a person for. */
+            sentToAdmin: boolean;
+            /** @description Fixed rules: the check, e.g. `same-number`. */
+            check?: string;
+            /** @description Fixed rules: the facts compared, e.g. `form.price`, `sale-contract.price`. */
+            fields?: string[];
+            /** @description Fixed rules: their values, in the same order; decrypted. */
+            values?: (string | number)[];
+            /** @description Fixed rules: the facts that weren't read, so the rule couldn't run. */
+            missing?: string[];
+            /** @description Model rules: the document asked about. */
+            document?: string;
+            /** @description Model rules: the question, as the case type asks it. */
+            question?: string;
+            /**
+             * @description Model rules: what the model answered; `not-asked` when it never was.
+             * @enum {string}
+             */
+            answer?: "yes" | "no" | "unsure" | "not-asked";
+            /** @description Model rules answered yes or no: the text quoted from the document; decrypted. */
+            evidence?: string;
+            page?: number;
+            /** @description Model rules answered unsure: why, e.g. `no-evidence`. */
+            unsureReason?: string;
+        };
+        /**
+         * @example {
+         *       "decision": "approve"
+         *     }
+         * @example {
+         *       "decision": "reject",
+         *       "reason": "The contract isn't signed by the buyer. Send it again with both signatures."
+         *     }
+         */
+        ReviewRequest: {
+            /** @constant */
+            decision: "approve";
+        } | {
+            /** @constant */
+            decision: "reject";
+            /**
+             * @description Why, for the applicant: shown on their page and in the email. Write no one else's
+             *     data in it.
+             */
+            reason: string;
+        };
+        /**
+         * @description An admin's decision (ADR 0043).
+         * @example {
+         *       "decision": "reject",
+         *       "reason": "The contract isn't signed by the buyer. Send it again with both signatures.",
+         *       "decidedAt": "2026-12-22T09:30:00Z"
+         *     }
+         */
+        Review: {
+            /** @enum {string} */
+            decision: "approve" | "reject";
+            /** @description Only for a reject. */
+            reason?: string;
+            /** Format: date-time */
+            decidedAt: string;
         };
         /**
          * @description A `400` for an application that doesn't meet its case type.
@@ -619,12 +981,22 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description No application has that id. */
+        NoSuchApplication: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         /** @description The Keycloak realm to sign in to. */
         Realm: components["schemas"]["Realm"];
         /** @description A random UUID the form makes when it opens, the same on every try of one send (ADR 0031). */
         IdempotencyKey: string;
+        ApplicationIdPath: components["schemas"]["ApplicationId"];
         /** @description The value of the `XSRF-TOKEN` cookie. */
         Csrf: string;
     };
@@ -1009,6 +1381,148 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             /** @description No application of this applicant has that id. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminListApplications: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ApplicationStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The applications, at most 200. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminApplicationSummaries"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminGetApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ApplicationIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The application, as an admin reviews it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminApplication"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NoSuchApplication"];
+        };
+    };
+    adminGetDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ApplicationIdPath"];
+                /** @description The document's id in the case type. */
+                documentId: components["schemas"]["CaseTypeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    /** @description `inline`, with a file name made of the document id, e.g. `id-card.jpg`. */
+                    "Content-Disposition": string;
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            /** @description No such application, or it has no document with that id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    adminReviewApplication: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The value of the `XSRF-TOKEN` cookie. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["ApplicationIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Decided; the answer is the review saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description A reject without a reason, or a reason that is too long. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NoSuchApplication"];
+            /**
+             * @description Not `with-admin`: already decided, by an admin or by the agent, or not decided yet.
+             *     Nothing changed.
+             */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
