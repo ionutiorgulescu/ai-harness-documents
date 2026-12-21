@@ -116,6 +116,27 @@ table, insert-only.
 
 _You see:_ an API test opening a review as an admin, and refused as an applicant.
 
+**Done (2026-12-21).** `V8__admin_review.sql` adds `reviews` (one per application, a reason
+exactly when rejected) and `access_log` (an action, the admin's id, the application, a document
+when one was opened), both insert-only, and an index for listing by status. The `admin` package
+serves the list and the review: the review decrypts the readings and the audit log's values with
+the keys they were sealed with, takes each model rule's question from the application's own
+case-type version, and marks `sentToAdmin` on each rule that was unsure, couldn't run, or failed
+with `ifFails: admin`. The access-log row is written before anything is read; an unknown id is a
+`404` with no row. An unknown `?status=` is a `400`, now in the contract.
+
+`AdminApiTest` uses applications the real worker decided, from the good case's synthetic values
+with one model answer unsure: the list says why without personal data and logs nothing; the
+review has all 16 rules, only `signed-by-both` marked, the values and readings decrypted, and
+one `opened-application` row; applicants get `403`, signed-out visitors `401`. `DecidingTest`'s
+helpers moved to `DecidedApplications` for both. `DatabaseRolesTest` checks the new tables are
+insert-only.
+
+Controllers now only translate HTTP: `AdminApplications` holds "log, then read", and `?status=`
+binds to a `Status` enum, so Spring refuses an unknown one with a `400`. `ApplicationSender` takes
+the sending rules out of `ApplicationsController` and answers `Saved`, `Invalid` or `Outdated`,
+which the controller maps to `201`, `400` and `409` with one `switch`.
+
 ### 8.4 The files
 
 The API streams each uploaded file from S3 to an admin, with its type and name, and logs it.

@@ -109,6 +109,23 @@ class DatabaseRolesTest {
     }
 
     @Test
+    void reviews_and_the_access_log_are_written_once_and_never_changed() throws SQLException {
+        try (Connection app = TestDatabase.asApp("documents");
+                Statement statement = app.createStatement()) {
+            for (String change : List.of(
+                    "UPDATE reviews SET decision = 'approve' WHERE false",
+                    "DELETE FROM reviews WHERE false",
+                    "UPDATE access_log SET action = 'approved' WHERE false",
+                    "DELETE FROM access_log WHERE false")) {
+                assertThatThrownBy(() -> statement.execute(change))
+                        .as(change)
+                        .isInstanceOf(SQLException.class)
+                        .hasMessageContaining("permission denied");
+            }
+        }
+    }
+
+    @Test
     void the_app_cannot_reach_keycloaks_database() {
         assertThatThrownBy(() -> TestDatabase.asApp("keycloak").close())
                 .isInstanceOf(SQLException.class)

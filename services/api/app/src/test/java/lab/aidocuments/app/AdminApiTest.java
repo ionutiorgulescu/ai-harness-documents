@@ -1,0 +1,183 @@
+package lab.aidocuments.app;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.http.HttpResponse;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import lab.aidocuments.app.readings.ReadingWorker;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.sqs.SqsClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * The admins' area (ADR 0043, 0044): the queue and one application's review, made by the real
+ * worker from synthetic values, checked against the contract; only admins reach them, and every
+ * review opened is in the access log first.
+ */
+class AdminApiTest extends ApiTest {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @Autowired
+    private ReadingWorker worker;
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    @Autowired
+    private SqsClient sqs;
+
+    @Autowired
+    private S3Client s3;
+
+    private DecidedApplications sent;
+
+    @BeforeEach
+    void emptyQueues() {
+        sent = new DecidedApplications(jdbc, s3, sqs, worker);
+        sent.drain("applications");
+        TestGateway.reset();
+    }
+
+    @AfterEach
+    void gatewayWorksAgain() {
+        TestGateway.reset();
+    }
+
+    /** The good case, but the model couldn't tell whether both parties signed. */
+    private UUID withAdmin() throws InterruptedException {
+        TestGateway.reads(DecidedApplications.goodReadings());
+        Map<String, String> answers = new HashMap<>(DecidedApplications.ALL_YES);
+        answers.remove("signed-by-both"); // answered unsure
+        TestGateway.answers(answers);
+        UUID id = sent.send(DecidedApplications.GOOD_FORM, "admin-" + UUID.randomUUID() + "@example.test");
+        sent.decideUntil(id, "with-admin");
+        return id;
+    }
+
+    @Test
+    void the_queue_lists_what_waits_for_a_person_and_why_without_personal_data() throws InterruptedException {
+        UUID id = withAdmin();
+        Browser admin = signedIn("admins");
+
+        HttpResponse<String> response = get(admin, "/admin/applications");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        JsonNode entry = entry(JSON.readTree(response.body()), id);
+        assertThat(entry.path("status").asString()).isEqualTo("with-admin");
+        assertThat(entry.path("sentToAdminBecause").get(0).asString())
+                .startsWith("Unsure: ")
+                .contains("signed");
+        assertThat(response.body()).doesNotContain(DecidedApplications.CNP).doesNotContain("Andreea");
+        assertThat(accessLog(id)).isEmpty(); // listing shows no one's data
+    }
+
+    @Test
+    void the_review_says_why_first_with_every_rule_and_reading_decrypted_and_is_logged_before()
+            throws InterruptedException {
+        UUID id = withAdmin();
+        Browser admin = signedIn("admins");
+
+        HttpResponse<String> response = get(admin, "/admin/applications/" + id);
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        JsonNode review = JSON.readTree(response.body());
+        assertThat(review.path("decision").path("outcome").asString()).isEqualTo("with-admin");
+        assertThat(review.path("decision").path("escalations").get(0).asString())
+                .isEqualTo("any-unsure");
+
+        // 12 fixed rules then 4 model rules; only the unsure one sent it to a person.
+        JsonNode rules = review.path("rules");
+        assertThat(rules).hasSize(16);
+        List<String> why = rules.valueStream()
+                .filter(rule -> rule.path("sentToAdmin").asBoolean())
+                .map(rule -> rule.path("id").asString())
+                .toList();
+        assertThat(why).containsExactly("signed-by-both");
+        JsonNode signed = rules.valueStream()
+                .filter(rule -> rule.path("id").asString().equals("signed-by-both"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(signed.path("answer").asString()).isEqualTo("unsure");
+        assertThat(signed.path("question").asString())
+                .isEqualTo("Is the contract signed by both the seller and the buyer?");
+
+        // The values compared, decrypted from the audit log; the readings, from the readings.
+        JsonNode cnpValid = rules.get(0);
+        assertThat(cnpValid.path("id").asString()).isEqualTo("cnp-valid");
+        assertThat(cnpValid.path("values").get(0).asString()).isEqualTo(DecidedApplications.CNP);
+        JsonNode contract = review.path("documents")
+                .valueStream()
+                .filter(document -> document.path("id").asString().equals("sale-contract"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(contract.path("reading").path("fields").toString()).contains("LKMZLTZJYV0E6SMAN");
+        assertThat(review.path("values").path("price").asInt()).isEqualTo(36300);
+
+        // Logged: this admin opened this application.
+        List<Map<String, Object>> logged = accessLog(id);
+        assertThat(logged).hasSize(1);
+        assertThat(logged.getFirst())
+                .containsEntry("action", "opened-application")
+                .containsEntry("document_id", null);
+        assertThat((String) logged.getFirst().get("admin_subject")).isNotBlank();
+    }
+
+    @Test
+    void only_admins_reach_it() throws InterruptedException {
+        UUID id = withAdmin();
+
+        assertThat(get(signedIn("applicants"), "/admin/applications/" + id).statusCode())
+                .isEqualTo(403);
+        assertThat(get(new Browser(), "/admin/applications").statusCode()).isEqualTo(401);
+        assertThat(accessLog(id)).isEmpty();
+    }
+
+    @Test
+    void an_unknown_application_or_status_is_refused_without_a_log() {
+        Browser admin = signedIn("admins");
+
+        assertThat(get(admin, "/admin/applications/" + UUID.randomUUID()).statusCode())
+                .isEqualTo(404);
+        assertThat(get(admin, "/admin/applications?status=lost").statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    void any_status_can_be_listed_newest_first() throws InterruptedException {
+        TestGateway.reads(DecidedApplications.goodReadings());
+        TestGateway.answers(DecidedApplications.ALL_YES);
+        UUID id = sent.send(DecidedApplications.GOOD_FORM, "accepted-" + UUID.randomUUID() + "@example.test");
+        sent.decideUntil(id, "accepted");
+
+        HttpResponse<String> response = get(signedIn("admins"), "/admin/applications?status=accepted");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        JsonNode entry = entry(JSON.readTree(response.body()), id);
+        assertThat(entry.has("sentToAdminBecause")).isFalse();
+        assertThat(entry.has("decidedAt")).isTrue();
+    }
+
+    private static JsonNode entry(JsonNode list, UUID id) {
+        return list.valueStream()
+                .filter(entry -> entry.path("id").asString().equals(id.toString()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError(id + " isn't listed"));
+    }
+
+    private List<Map<String, Object>> accessLog(UUID id) {
+        return jdbc.sql(
+                        "SELECT admin_subject, action, document_id FROM access_log WHERE application_id = ? ORDER BY id")
+                .param(id)
+                .query()
+                .listOfRows();
+    }
+}

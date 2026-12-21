@@ -447,6 +447,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminApplicationSummaries'
+        '400':
+          description: '`status` is not a status.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '401':
           $ref: '#/components/responses/NotSignedIn'
         '403':

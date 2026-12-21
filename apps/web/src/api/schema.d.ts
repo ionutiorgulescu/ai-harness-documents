@@ -1410,6 +1410,15 @@ export interface operations {
                     "application/json": components["schemas"]["AdminApplicationSummaries"];
                 };
             };
+            /** @description `status` is not a status. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             401: components["responses"]["NotSignedIn"];
             403: components["responses"]["Forbidden"];
         };
