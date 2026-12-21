@@ -96,7 +96,7 @@ public final class Decider {
         Result result = switch (answer) {
             case null -> Result.NOT_RUN;
             case ModelAnswer.Given given -> given.yes() ? Result.PASSED : Result.FAILED;
-            case ModelAnswer.Unsure unsure -> Result.UNSURE;
+            case ModelAnswer.Unsure _ -> Result.UNSURE;
         };
         return new RuleResult.Model(rule.id(), result, rule.ifFails(), rule.reason(), rule.document(), answer);
     }

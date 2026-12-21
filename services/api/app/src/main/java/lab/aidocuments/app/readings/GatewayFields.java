@@ -63,15 +63,15 @@ final class GatewayFields {
                         .forEach(option ->
                                 options.addObject().put("value", option.value()).put("label", option.label()));
             }
-            case Field.YesNo ignored -> node.put("type", "yes-no");
-            case Field.Email ignored -> node.put("type", "email");
+            case Field.YesNo _ -> node.put("type", "yes-no");
+            case Field.Email _ -> node.put("type", "email");
         }
         return node;
     }
 
     private static LocalDate day(DateLimit limit, LocalDate today) {
         return switch (limit) {
-            case DateLimit.Today ignored -> today;
+            case DateLimit.Today _ -> today;
             case DateLimit.On on -> on.date();
         };
     }

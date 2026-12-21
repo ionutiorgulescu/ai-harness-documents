@@ -51,13 +51,11 @@ final class ApplicationFacts {
 
     private static Optional<Value> value(Field field, JsonNode node) {
         return switch (field) {
-            case Field.Text ignored -> text(node);
-            case Field.Email ignored -> text(node);
-            case Field.Choice ignored -> text(node);
-            case Field.Numeric ignored ->
+            case Field.Text _, Field.Email _, Field.Choice _ -> text(node);
+            case Field.Numeric _ ->
                 node.isNumber() ? Optional.of(new Value.Amount(node.decimalValue())) : Optional.empty();
-            case Field.Date ignored -> day(node);
-            case Field.YesNo ignored -> Optional.empty(); // no check compares yes-or-no values
+            case Field.Date _ -> day(node);
+            case Field.YesNo _ -> Optional.empty(); // no check compares yes-or-no values
         };
     }
 
