@@ -2,7 +2,7 @@ import { Alert, Anchor, Badge, Button, Group, List, Stack, Text, Title } from '@
 import { Link, useLoaderData, useLocation } from 'react-router';
 import type { ApplicationSummary, Me } from '../api/client';
 import { usePageTitle } from '../app/usePageTitle';
-import { sentAt, STATUS } from '../applications/status';
+import { sentAt, STATUS, STATUS_COLOR } from '../applications/status';
 
 export interface ApplicationsData {
   me: Me;
@@ -33,7 +33,9 @@ export function ApplicationsPage() {
                 <Anchor component={Link} to={`/applications/${application.id}`} fw={600}>
                   {application.caseType.title}
                 </Anchor>
-                <Badge variant="light">{STATUS[application.status]}</Badge>
+                <Badge variant="light" color={STATUS_COLOR[application.status]}>
+                  {STATUS[application.status]}
+                </Badge>
               </Group>
               <Text size="sm" c="dimmed">
                 Sent {sentAt(application.sentAt)}

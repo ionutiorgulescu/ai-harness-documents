@@ -5,8 +5,8 @@ info:
   summary: The Java service's public API, used by the web app.
   description: |
     Applicants submit applications and follow them; admins review the ones the agent sends
-    them. So far: the health check, signing in and out (phase 2), the case types (phase 3), and
-    sending an application (phase 4).
+    them. So far: the health check, signing in and out (phase 2), the case types (phase 3),
+    sending an application (phase 4), following its reading (phase 6) and its outcome (phase 7).
 
     **Signing in (ADR 0019).** The API is the web app's backend-for-frontend: it does the
     OpenID Connect sign-in with Keycloak and keeps every token itself. The browser only holds
@@ -785,11 +785,18 @@ components:
 
     ApplicationStatus:
       description: |
-        Where the application is (ADR 0037). `received`: stored, waiting to be read. `reading`: its
-        documents are being read. `read`: every document is read; checking it comes next. More
-        statuses come with the agent (phase 7).
+        Where the application is (ADR 0037, 0041). It only moves forward:
+
+        - `received`: stored, waiting to be read.
+        - `reading`: its documents are being read.
+        - `read`: every document is read; checking it comes next. A case type without rules
+          stops here.
+        - `checking`: the agent is applying the case type's rules.
+        - `accepted`: every rule passed.
+        - `rejected`: a rule that rejects failed; the application's `reasons` say which.
+        - `with-admin`: the agent couldn't decide alone, and an admin will (phase 8).
       type: string
-      enum: [received, reading, read]
+      enum: [received, reading, read, checking, accepted, rejected, with-admin]
 
     ApplicationCaseType:
       description: The case type and version an application was sent with.
@@ -844,6 +851,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SentDocument'
+        reasons:
+          description: |
+            Only when `rejected`: why, one reason per failed rule, in the case type's own words
+            (ADR 0033). They hold no personal data.
+          type: array
+          minItems: 1
+          items:
+            type: string
       additionalProperties: false
 
     SentDocument:

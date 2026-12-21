@@ -74,6 +74,18 @@ const SENT: Application = {
   ],
 };
 
+const REJECTED: Application = {
+  ...SENT,
+  id: '7a2d1d4f-9b1f-4d2c-8e6f-3a8b4c5d6e7f',
+  status: 'rejected',
+  reasons: ['The price you typed is not the one in the contract.'],
+};
+const WITH_ADMIN: Application = {
+  ...SENT,
+  id: '8b3e2e5a-ac2a-4e3d-9f7a-4b9c5d6e7f8a',
+  status: 'with-admin',
+};
+
 // jsdom 31's Blob can't go into a Request under Vitest 5.1 (Vitest can't read its bytes), so the
 // page tests replace sending; api/client.test.ts checks what goes over the wire, outside jsdom.
 vi.mock('../api/client', async (importOriginal) => ({
@@ -109,7 +121,11 @@ function stubApi(visitor: Visitor) {
       return Promise.resolve(Response.json({ signOutUrl: SIGN_OUT_URL }));
     }
     if (path === '/api/applications') return Promise.resolve(Response.json(saved));
-    if (path === `/api/applications/${SENT.id}`) return Promise.resolve(Response.json(SENT));
+    for (const application of [SENT, REJECTED, WITH_ADMIN]) {
+      if (path === `/api/applications/${application.id}`) {
+        return Promise.resolve(Response.json(application));
+      }
+    }
     if (path === '/api/case-types') return Promise.resolve(Response.json(CASE_TYPES));
     if (path === '/api/case-types/car-sale') return Promise.resolve(Response.json(CAR_SALE));
     if (path === '/api/actuator/health') return Promise.resolve(Response.json({ status: 'UP' }));
@@ -369,6 +385,28 @@ describe('an application', () => {
     expect(screen.getByRole('cell', { name: '25000' })).toBeInTheDocument();
     expect(screen.getByText(/Your identity card/)).toBeInTheDocument();
     expect(screen.getByText('(JPEG, 2 KB)')).toBeInTheDocument();
+  });
+
+  it('says why when it wasn’t accepted', async () => {
+    open(`/applications/${REJECTED.id}`, APPLICANT);
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Why it wasn’t accepted' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Not accepted')).toBeInTheDocument();
+    expect(
+      screen.getByText('The price you typed is not the one in the contract.'),
+    ).toBeInTheDocument();
+  });
+
+  it('says a person will decide when the checks couldn’t', async () => {
+    open(`/applications/${WITH_ADMIN.id}`, APPLICANT);
+
+    expect(await screen.findByText('With a person for review')).toBeInTheDocument();
+    expect(screen.getByText(/a person will look at your application/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Why it wasn’t accepted' }),
+    ).not.toBeInTheDocument();
   });
 
   it('says so when the applicant has none with that id', async () => {

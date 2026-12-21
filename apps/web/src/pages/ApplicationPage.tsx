@@ -2,7 +2,7 @@ import { Anchor, Badge, Group, List, Stack, Table, Text, Title } from '@mantine/
 import { Link, useLoaderData } from 'react-router';
 import type { Application, CaseType } from '../api/client';
 import { usePageTitle } from '../app/usePageTitle';
-import { sentAt, STATUS } from '../applications/status';
+import { sentAt, STATUS, STATUS_COLOR } from '../applications/status';
 
 export interface ApplicationData {
   application: Application | null;
@@ -37,12 +37,16 @@ export function ApplicationPage() {
         <BackLink />
         <Title order={1}>{application.caseType.title}</Title>
         <Group gap="sm">
-          <Badge variant="light">{STATUS[application.status]}</Badge>
+          <Badge variant="light" color={STATUS_COLOR[application.status]}>
+            {STATUS[application.status]}
+          </Badge>
           <Text size="sm" c="dimmed">
             Sent {sentAt(application.sentAt)} · Reference {application.id}
           </Text>
         </Group>
       </Stack>
+
+      <Outcome application={application} />
 
       <Stack gap="sm" component="section" aria-labelledby="documents">
         <Title order={2} id="documents">
@@ -93,6 +97,37 @@ function size(bytes: number): string {
   return bytes < 1024 * 1024
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`
     : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** What the outcome means for the applicant; nothing while it is still on its way. */
+function Outcome({ application }: { application: Application }) {
+  switch (application.status) {
+    case 'accepted':
+      return <Text>Your application was checked and accepted.</Text>;
+    case 'with-admin':
+      return (
+        <Text>
+          The checks couldn’t decide everything on their own, so a person will look at your
+          application. We’ll email you when it’s decided.
+        </Text>
+      );
+    case 'rejected':
+      return (
+        <Stack gap="sm" component="section" aria-labelledby="outcome">
+          <Title order={2} id="outcome">
+            Why it wasn’t accepted
+          </Title>
+          <List spacing="xs">
+            {(application.reasons ?? []).map((reason) => (
+              <List.Item key={reason}>{reason}</List.Item>
+            ))}
+          </List>
+          <Text>You can send a new application with these corrected.</Text>
+        </Stack>
+      );
+    default:
+      return null;
+  }
 }
 
 function BackLink() {

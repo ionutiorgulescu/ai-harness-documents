@@ -196,6 +196,20 @@ page. The two emails, accepted and rejected (with the reasons), in English.
 
 _You see:_ an application's page in each status, and the emails in your inbox.
 
+**Done (2026-12-18).** The contract's `ApplicationStatus` adds `checking`, `accepted`, `rejected`
+and `with-admin`. An application also has `reasons`, only when it is rejected: as ADR 0033 says,
+a rule's reason goes to the applicant only when it rejects. The API reads them from the
+decision.
+
+The web app has the new labels and a colour per outcome: accepted green, not accepted red, with a
+person yellow. The application's page says what the outcome means. When the application isn't
+accepted, it lists why under "Why it wasn't accepted" and says a new application can be sent.
+With a person, it says one will look at the application and email when it's decided.
+
+The two emails were written in 7.5, and their tests check them. The page tests cover the
+rejected and with-admin pages. An API test checks both against the contract. Seeing the pages
+and the emails in a real inbox comes in 7.7, with the ten cases sent from the browser.
+
 ### 7.7 Everything together
 
 Each synthetic case sent from the browser and decided by Ollama. A dev command lists each case's

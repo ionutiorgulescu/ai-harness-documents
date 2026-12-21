@@ -317,6 +317,50 @@ class ApplicationsApiTest extends ApiTest {
     }
 
     @Test
+    void a_rejected_application_says_why_and_one_with_an_admin_says_nothing_more() {
+        Browser browser = applicant(TestKeycloak.APPLICANT);
+        String rejected =
+                JSON.readTree(send(browser, validParts()).body()).path("id").asString();
+        String withAdmin =
+                JSON.readTree(send(browser, validParts()).body()).path("id").asString();
+        // The account's verified address is kept for the decision emails (V7).
+        assertThat(jdbc.sql("SELECT applicant_email FROM applications WHERE id = ?::uuid")
+                        .param(rejected)
+                        .query(String.class)
+                        .single())
+                .contains("@");
+        decided(rejected, "rejected", "[\"The price you typed is not the one in the contract.\"]");
+        decided(withAdmin, "with-admin", "[]");
+
+        JsonNode rejectedRead =
+                JSON.readTree(get(browser, "/applications/" + rejected).body());
+        JsonNode withAdminRead =
+                JSON.readTree(get(browser, "/applications/" + withAdmin).body());
+
+        assertThat(rejectedRead.path("status").asString()).isEqualTo("rejected");
+        assertThat(rejectedRead.path("reasons"))
+                .extracting(JsonNode::asString)
+                .containsExactly("The price you typed is not the one in the contract.");
+        assertThat(withAdminRead.path("status").asString()).isEqualTo("with-admin");
+        assertThat(withAdminRead.has("reasons")).isFalse();
+        assertThat(JSON.readTree(get(browser, "/applications").body()))
+                .extracting(summary -> summary.path("status").asString())
+                .contains("rejected", "with-admin");
+    }
+
+    /** As the worker leaves it: the decision saved and the status moved (ADR 0041). */
+    private void decided(String id, String outcome, String reasons) {
+        jdbc.sql("""
+                        INSERT INTO decisions (application_id, outcome, case_type_id, case_type_version, reasons,
+                            escalations, decided_at)
+                        SELECT id, ?, case_type_id, case_type_version, ?::jsonb, '[]'::jsonb, now()
+                        FROM applications WHERE id = ?::uuid""").params(outcome, reasons, id).update();
+        jdbc.sql("UPDATE applications SET status = ? WHERE id = ?::uuid")
+                .params(outcome, id)
+                .update();
+    }
+
+    @Test
     void an_applicant_never_sees_someone_elses_application() {
         String id = JSON.readTree(
                         send(applicant(TestKeycloak.APPLICANT), validParts()).body())

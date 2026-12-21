@@ -60,6 +60,7 @@ class ApplicationsController {
     private final DocumentStore documents;
     private final ApplicationStore store;
     private final ApplicationRows rows;
+    private final RejectionReasons reasons;
     private final JsonMapper json;
     private final Clock clock;
     private final ApplicationsProperties settings;
@@ -69,6 +70,7 @@ class ApplicationsController {
             DocumentStore documents,
             ApplicationStore store,
             ApplicationRows rows,
+            RejectionReasons reasons,
             JsonMapper json,
             Clock clock,
             ApplicationsProperties settings) {
@@ -76,6 +78,7 @@ class ApplicationsController {
         this.documents = documents;
         this.store = store;
         this.rows = rows;
+        this.reasons = reasons;
         this.json = json;
         this.clock = clock;
         this.settings = settings;
@@ -172,7 +175,7 @@ class ApplicationsController {
 
     private ResponseEntity<ApplicationViews.Full> created(ApplicationRow row) {
         return ResponseEntity.created(URI.create("/applications/" + row.id()))
-                .body(ApplicationViews.full(row, caseTypeOf(row), json));
+                .body(ApplicationViews.full(row, caseTypeOf(row), List.of(), json));
     }
 
     private static @Nullable UUID uuid(@Nullable String text) {
@@ -202,7 +205,7 @@ class ApplicationsController {
         // Someone else's application is "not found" too, so ids can't be probed.
         ApplicationRow row = rows.findByIdAndApplicantSubject(id, subject)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such application."));
-        return ApplicationViews.full(row, caseTypeOf(row), json);
+        return ApplicationViews.full(row, caseTypeOf(row), reasons.of(row.id()), json);
     }
 
     /** The {@code application} part: as a file part (a browser's Blob) or a plain field. */
