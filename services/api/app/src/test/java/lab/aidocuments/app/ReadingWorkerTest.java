@@ -28,7 +28,8 @@ import tools.jackson.databind.json.JsonMapper;
  * The reading worker (ADR 0036, 0037, 0038), with LocalStack's queue and bucket and the shared
  * {@link TestGateway}: an application on the queue gets one reading per document, saved encrypted;
  * a repeated message reads nothing again; a gateway that keeps failing sends the message to the
- * dead-letter queue.
+ * dead-letter queue. Its form is empty, so deciding it afterwards (DecidingTest) sends it to an
+ * admin.
  */
 class ReadingWorkerTest extends ApiTest {
 
@@ -72,7 +73,7 @@ class ReadingWorkerTest extends ApiTest {
         TestGateway.reads(Map.of("cnp", CNP, "full-name", "Ana Pop", "price", 25000));
         UUID id = sentApplication();
 
-        readUntil(id, "read");
+        readUntil(id, "with-admin");
 
         List<Map<String, Object>> readings = jdbc.sql("""
                         SELECT document_id, provider, model, fields_read, fields_not_read, fields
@@ -93,14 +94,16 @@ class ReadingWorkerTest extends ApiTest {
                 .hasMessageContaining("failed to decrypt");
 
         // Each document went once, with its own fields; "today" became the day it was sent.
-        assertThat(TestGateway.requests()).hasSize(3);
-        TestGateway.Request contract = TestGateway.requests().stream()
+        assertThat(TestGateway.requests("/read")).hasSize(3);
+        TestGateway.Request contract = TestGateway.requests("/read").stream()
                 .filter(request -> request.fields().stream()
                         .anyMatch(field -> field.path("id").asString().equals("signed-on")))
                 .findFirst()
                 .orElseThrow();
         assertThat(contract.field("signed-on").path("max").asString()).isEqualTo("2026-12-17");
         assertThat(contract.file()).isEqualTo(PDF);
+        // Plain HTTP/1.1: no request offers to upgrade to HTTP/2, which the gateway can't speak.
+        assertThat(TestGateway.upgrades()).isEmpty();
 
         assertThat(queued("applications")).isEmpty(); // the message was deleted
     }
@@ -109,11 +112,11 @@ class ReadingWorkerTest extends ApiTest {
     void a_repeated_message_reads_nothing_again() {
         TestGateway.reads(Map.of("cnp", CNP));
         UUID id = sentApplication();
-        readUntil(id, "read");
+        readUntil(id, "with-admin");
         int sent = TestGateway.requests().size();
 
         queue(id); // the outbox may send a message twice (ADR 0028)
-        readUntil(id, "read");
+        worker.readWaiting();
         worker.readWaiting();
 
         assertThat(TestGateway.requests()).hasSize(sent);

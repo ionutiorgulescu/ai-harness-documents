@@ -19,6 +19,7 @@ public record OutboxRow(
 
     public static final String TO_AGENT = "application-to-agent";
     public static final String RECEIVED_EMAIL = "application-received-email";
+    public static final String DECIDED_EMAIL = "application-decided-email";
 
     /** A new row, due now. */
     public static OutboxRow due(String kind, Jsonb payload, Instant now) {

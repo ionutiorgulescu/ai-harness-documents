@@ -28,9 +28,10 @@ import software.amazon.awssdk.services.sqs.model.Message;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Reads the applications on the queue (ADR 0036). For each message: the application and its
- * case-type version, each document from S3 to the gateway, each reading saved as it comes, and
- * the message deleted only once every document is read. A failure leaves the message: SQS gives it
+ * Reads the applications on the queue (ADR 0036), then hands each to what comes next (deciding,
+ * ADR 0039). For each message: the application and its case-type version, each document from S3
+ * to the gateway, each reading saved as it comes, then {@link AfterReading}, and the message
+ * deleted only once all of that is done. A failure leaves the message: SQS gives it
  * again after the visibility timeout, and after the fifth time moves it to the dead-letter queue.
  * Documents already read aren't sent again, so a repeated message costs nothing.
  *
@@ -53,6 +54,7 @@ public class ReadingWorker {
     private final CaseTypes caseTypes;
     private final JsonMapper json;
     private final Clock clock;
+    private final List<AfterReading> next;
     // How many documents are at the gateway at once, across every application this API reads.
     private final Semaphore atTheGateway;
     private volatile @Nullable String queueUrl;
@@ -68,7 +70,8 @@ public class ReadingWorker {
             ReadingCodec codec,
             CaseTypes caseTypes,
             JsonMapper json,
-            Clock clock) {
+            Clock clock,
+            List<AfterReading> next) {
         this.sqs = sqs;
         this.s3 = s3;
         this.aws = aws;
@@ -80,6 +83,7 @@ public class ReadingWorker {
         this.caseTypes = caseTypes;
         this.json = json;
         this.clock = clock;
+        this.next = List.copyOf(next);
         this.atTheGateway = new Semaphore(settings.documentsAtOnce());
     }
 
@@ -88,12 +92,17 @@ public class ReadingWorker {
         List<Message> messages = sqs.receiveMessage(request -> request.queueUrl(queueUrl())
                         .maxNumberOfMessages(settings.messagesAtOnce())
                         .waitTimeSeconds((int) settings.waitTime().toSeconds())
-                        .visibilityTimeout((int) settings.visibilityTimeout().toSeconds()))
+                        .visibilityTimeout((int) settings.visibilityTimeout().toSeconds())
+                        // A long poll waits up to waitTime: more than the client's 10 s for one call.
+                        .overrideConfiguration(
+                                call -> call.apiCallTimeout(settings.waitTime().plusSeconds(10))))
                 .messages();
         int finished = 0;
         for (Message message : messages) {
             try {
-                read(applicationId(message.body()));
+                UUID applicationId = applicationId(message.body());
+                read(applicationId);
+                next.forEach(step -> step.afterReading(applicationId));
                 sqs.deleteMessage(request -> request.queueUrl(queueUrl()).receiptHandle(message.receiptHandle()));
                 finished++;
             } catch (RuntimeException e) {

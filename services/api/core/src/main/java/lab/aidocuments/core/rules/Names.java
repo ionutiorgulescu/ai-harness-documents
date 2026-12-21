@@ -7,9 +7,9 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * People's names compared the way ADR 0032 says: case, spacing, hyphens and diacritics never
- * matter ({@code ȘTEFAN-ANDREI} is {@code Stefan Andrei}); the same words in another order are
- * unsure.
+ * People's names compared the way ADRs 0032 and 0042 say: case, spacing, hyphens, diacritics and
+ * the words' order never matter ({@code POPESCU ȘTEFAN-ANDREI} is {@code Stefan Andrei Popescu}).
+ * An ID card prints the surname first, and a contract usually doesn't.
  */
 final class Names {
 
@@ -24,10 +24,7 @@ final class Names {
         if (a.isEmpty() || b.isEmpty()) {
             return Verdict.FAIL;
         }
-        if (a.equals(b)) {
-            return Verdict.PASS;
-        }
-        return sorted(a).equals(sorted(b)) ? Verdict.UNSURE : Verdict.FAIL;
+        return sorted(a).equals(sorted(b)) ? Verdict.PASS : Verdict.FAIL;
     }
 
     static List<String> words(String name) {

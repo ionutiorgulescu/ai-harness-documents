@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-15
+- **Amended:** 2026-12-17 (when plain SQL is used instead of a repository)
 
 ## Context
 
@@ -30,6 +31,11 @@ Option 2, Spring Data JDBC.
 - A repository extends `Repository`, not `CrudRepository`, and declares only the methods the table
   needs. A table that is never deleted from has no `delete` method to call by mistake.
 - Queries a method name can't express are written as SQL in `@Query`, not built from criteria.
+- Where a write depends on the rows already there, it is SQL through JdbcClient: inserting only
+  if absent (`ON CONFLICT DO NOTHING`), moving a status only from the one expected
+  (`UPDATE ... WHERE status = ?`), and taking rows to work on without two instances taking the
+  same one (`FOR UPDATE SKIP LOCKED`). A repository's `save` can't say any of these, and its
+  "update when the id is set" would write every column, which the column grants refuse.
 - Where a rule matters, the database enforces it too: constraints, and privileges per table (for
   `case_type_versions`, the app role may insert and read, nothing else).
 
@@ -46,11 +52,12 @@ allowed operations visible in one interface.
   an entity with a null id is inserted and one with an id is updated.
 - Saving an aggregate replaces its child rows; large aggregates may need hand-written SQL.
 - Fewer guides and answers than JPA.
+- Two ways of reaching Postgres, so each store's class comment says which one it uses and why.
 
 ## Consequences
 
-- `spring-boot-starter-data-jdbc` replaces `spring-boot-starter-jdbc`; JdbcClient stays available
-  for tests and one-off queries.
+- `spring-boot-starter-data-jdbc` replaces `spring-boot-starter-jdbc`; JdbcClient stays, for tests
+  and for the writes above (readings, the outbox relay, and phase 7's decisions and audit log).
 - ArchUnit already keeps Spring out of core, so repositories and row records stay in `app`.
 
 ## Revisit when

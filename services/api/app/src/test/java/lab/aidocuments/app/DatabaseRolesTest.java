@@ -7,6 +7,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -87,6 +88,23 @@ class DatabaseRolesTest {
             assertThatThrownBy(() -> statement.execute("DELETE FROM readings WHERE false"))
                     .isInstanceOf(SQLException.class)
                     .hasMessageContaining("permission denied");
+        }
+    }
+
+    @Test
+    void decisions_and_their_audit_steps_are_written_once_and_never_changed() throws SQLException {
+        try (Connection app = TestDatabase.asApp("documents");
+                Statement statement = app.createStatement()) {
+            for (String change : List.of(
+                    "UPDATE decisions SET outcome = 'accepted' WHERE false",
+                    "DELETE FROM decisions WHERE false",
+                    "UPDATE audit_steps SET result = 'passed' WHERE false",
+                    "DELETE FROM audit_steps WHERE false")) {
+                assertThatThrownBy(() -> statement.execute(change))
+                        .as(change)
+                        .isInstanceOf(SQLException.class)
+                        .hasMessageContaining("permission denied");
+            }
         }
     }
 

@@ -1,7 +1,8 @@
-"""The models that read: Ollama on this machine, the Claude API, or a fake for tests (ADR 0035).
+"""The models that read and check: Ollama on this machine, the Claude API, or a fake (ADR 0035).
 
 A provider gets the prompt and the page images and returns the model's text, with which model
-answered and what pins it. It never checks the answer: `answers` does, the same way for all.
+answered and what pins it. It never checks the answer: `answers` does for `/read`, and
+`ai_gateway.checking` for `/check`, the same way for every provider.
 """
 
 import base64
@@ -35,9 +36,13 @@ class ProviderTooSlowError(Exception):
 
 @dataclass(frozen=True)
 class Question:
+    """What a provider is asked: a prompt and pages. Real providers only send those two; the
+    fields to read or the ids of the questions to check are there for the fake to answer."""
+
     prompt: str
     images: tuple[bytes, ...]  # PNG, one per page
-    fields: tuple[FieldToRead, ...]
+    fields: tuple[FieldToRead, ...] = ()
+    checks: tuple[str, ...] = ()  # rule ids, for `/check`
 
 
 @dataclass(frozen=True)
@@ -50,6 +55,11 @@ class Answer:
 class Provider(Protocol):
     @property
     def name(self) -> ProviderName: ...
+
+    @property
+    def model(self) -> str:
+        """The model as configured, named even when no answer came back."""
+        ...
 
     async def ask(self, question: Question) -> Answer: ...
 
@@ -68,6 +78,10 @@ class Ollama:
     @property
     def name(self) -> ProviderName:
         return "ollama"
+
+    @property
+    def model(self) -> str:
+        return self._model
 
     async def ask(self, question: Question) -> Answer:
         body = {
@@ -137,6 +151,10 @@ class Claude:
     def name(self) -> ProviderName:
         return "claude"
 
+    @property
+    def model(self) -> str:
+        return self._model
+
     async def ask(self, question: Question) -> Answer:
         content: list[BetaContentBlockParam] = [
             BetaImageBlockParam(
@@ -173,7 +191,7 @@ class Claude:
                 f"The Claude API answered {error.status_code}."
             ) from error
         if response.stop_reason == "refusal":
-            raise UnusableAnswerError("The model declined to read the document.")
+            raise UnusableAnswerError("The model declined the document.")
         if response.stop_reason == "max_tokens":
             raise UnusableAnswerError("The answer was cut off.")
         text = "".join(block.text for block in response.content if block.type == "text")
@@ -186,18 +204,21 @@ class Claude:
 class Fake:
     """Answers as a model would, from values given to it: for tests, and CI without a model.
 
-    A field with no value given is answered as not found. `text` replaces the whole answer and
-    `error` is raised instead, to test what happens when a model goes wrong.
+    A field with no value given is answered as not found, and a question with no verdict given
+    as unsure. `text` replaces the whole answer and `error` is raised instead, to test what
+    happens when a model goes wrong.
     """
 
     def __init__(
         self,
         values: Mapping[str, object] | None = None,
         *,
+        verdicts: Mapping[str, Literal["yes", "no"]] | None = None,
         text: str | None = None,
         error: Exception | None = None,
     ) -> None:
         self._values = dict(values or {})
+        self._verdicts = dict(verdicts or {})
         self._text = text
         self._error = error
         self.questions: list[Question] = []
@@ -206,11 +227,20 @@ class Fake:
     def name(self) -> ProviderName:
         return "fake"
 
+    @property
+    def model(self) -> str:
+        return "fake"
+
     async def ask(self, question: Question) -> Answer:
         self.questions.append(question)
         if self._error is not None:
             raise self._error
-        text = self._text if self._text is not None else _fenced(self._answer(question.fields))
+        if self._text is not None:
+            text = self._text
+        elif question.checks:
+            text = _fenced(self._checked(question.checks))
+        else:
+            text = _fenced(self._answer(question.fields))
         return Answer(text=text, model="fake", model_version="fake")
 
     async def aclose(self) -> None:
@@ -224,6 +254,16 @@ class Fake:
                 answer[field.id] = {"value": value, "evidence": f"{field.label} {value}", "page": 1}
             else:
                 answer[field.id] = {"value": None, "reason": "not-found"}
+        return answer
+
+    def _checked(self, rule_ids: Sequence[str]) -> dict[str, object]:
+        answer: dict[str, object] = {}
+        for rule_id in rule_ids:
+            if rule_id in self._verdicts:
+                verdict = self._verdicts[rule_id]
+                answer[rule_id] = {"answer": verdict, "evidence": f"seen for {rule_id}", "page": 1}
+            else:
+                answer[rule_id] = {"answer": "unsure"}
         return answer
 
 

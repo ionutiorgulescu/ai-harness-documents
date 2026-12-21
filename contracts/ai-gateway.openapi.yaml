@@ -1,12 +1,13 @@
 openapi: 3.1.1
 info:
   title: Model gateway
-  version: 1.1.0
+  version: 1.2.0
   summary: The Python service between the Java service and the language models.
   description: |
     Reads documents and asks a model (Ollama or the Claude API, ADR 0003) to extract fields
     and judge rules. It never decides an application or stores anything. Reading fields from a
-    document comes with phase 6 (ADR 0034); judging rules with phase 7.
+    document comes with phase 6 (ADR 0034); answering a case type's questions about a document with
+    phase 7 (ADR 0040).
 
     This file is the source of truth for the gateway's API (ADR 0017): the gateway is tested
     against it with Schemathesis, and the Java service's client is built from it (phase 6).
@@ -28,6 +29,8 @@ tags:
     description: Liveness
   - name: reading
     description: Fields read from a document by a vision model
+  - name: checking
+    description: Questions about a document answered by a vision model, with evidence
 
 paths:
   /health:
@@ -82,72 +85,138 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
         '413':
-          description: The file is larger than 25 MB.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-              example:
-                title: File too large
-                status: 413
-                detail: A document may be at most 25 MB.
+          $ref: '#/components/responses/TooLarge'
         '415':
-          description: |
-            The file isn't a PDF, a JPEG or a PNG, judged by its first bytes, not its name or the
-            type it was sent with.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-              example:
-                title: Unsupported file
-                status: 415
-                detail: Send a PDF, a JPEG or a PNG.
+          $ref: '#/components/responses/UnsupportedFile'
         '422':
-          description: The file can't be read as it is - a damaged or password-protected PDF, or more than 10 pages.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-              example:
-                title: Too many pages
-                status: 422
-                detail: A document may have at most 10 pages; this one has 14.
+          $ref: '#/components/responses/Unreadable'
         '502':
-          description: The provider answered, but not usably (no JSON in the answer, or it declined).
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-              example:
-                title: Unusable answer
-                status: 502
-                detail: The provider's answer held no JSON object.
+          $ref: '#/components/responses/UnusableAnswer'
         '503':
-          description: The provider can't be reached, or is busy.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-              example:
-                title: Provider unavailable
-                status: 503
-                detail: Ollama did not answer at its address.
+          $ref: '#/components/responses/ProviderUnavailable'
         '504':
-          description: The provider took longer than the gateway waits.
+          $ref: '#/components/responses/ProviderTooSlow'
+
+  /check:
+    post:
+      operationId: check
+      tags: [checking]
+      summary: Answer the given questions about one document
+      description: |
+        The Java service sends one document's file and the questions its case type's model rules
+        ask about it (ADR 0040). The gateway turns each PDF page into an image, as `/read` does,
+        and asks the configured provider all the questions at once. The document is data to
+        judge: only the questions are instructions.
+
+        Each question is answered `yes`, `no` or `unsure`, one answer per question in the same
+        order. A `yes` or a `no` quotes the text it is based on and its page. An answer without
+        evidence, an answer that can't be used, a question the provider left out or declined to
+        answer: each is `unsure`, never `yes`. So a `200` comes back even when nothing could be
+        judged, and the Java service sends the application to an admin. Evidence holds personal
+        data: the gateway never writes it to its logs.
+
+        `4xx` answers mean this document can't be checked as sent, and sending it again won't
+        help. `503` and `504` are the provider's: trying again later may help.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CheckRequest'
+            encoding:
+              file:
+                # Any type may be sent: the gateway judges the file by its first bytes.
+                contentType: application/octet-stream
+              questions:
+                contentType: application/json
+      responses:
+        '200':
+          description: Each question has an answer, `unsure` where it couldn't be judged.
           content:
-            application/problem+json:
+            application/json:
               schema:
-                $ref: '#/components/schemas/Problem'
-              example:
-                title: Provider too slow
-                status: 504
-                detail: No answer within 120 seconds.
+                $ref: '#/components/schemas/Check'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedFile'
+        '422':
+          $ref: '#/components/responses/Unreadable'
+        '503':
+          $ref: '#/components/responses/ProviderUnavailable'
+        '504':
+          $ref: '#/components/responses/ProviderTooSlow'
 
 components:
   responses:
+    TooLarge:
+      description: The file is larger than 25 MB.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: File too large
+            status: 413
+            detail: A document may be at most 25 MB.
+    UnsupportedFile:
+      description: |
+        The file isn't a PDF, a JPEG or a PNG, judged by its first bytes, not its name or the
+        type it was sent with.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Unsupported file
+            status: 415
+            detail: Send a PDF, a JPEG or a PNG.
+    Unreadable:
+      description: The file can't be read as it is - a damaged or password-protected PDF, or more than 10 pages.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Too many pages
+            status: 422
+            detail: A document may have at most 10 pages; this one has 14.
+    UnusableAnswer:
+      description: |
+        The provider answered, but not usably (no JSON in the answer, or it declined). Only
+        `/read`: `/check` answers `unsure` instead.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Unusable answer
+            status: 502
+            detail: The provider's answer held no JSON object.
+    ProviderUnavailable:
+      description: The provider can't be reached, or is busy.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Provider unavailable
+            status: 503
+            detail: Ollama did not answer at its address.
+    ProviderTooSlow:
+      description: The provider took longer than the gateway waits.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Provider too slow
+            status: 504
+            detail: No answer within 120 seconds.
     BadRequest:
-      description: The request isn't as described - a part is missing, or `fields` isn't valid.
+      description: The request isn't as described - a part is missing, or `fields` or `questions` isn't valid.
       content:
         application/problem+json:
           schema:
@@ -450,6 +519,146 @@ components:
           type: string
           maxLength: 200
           description: Why, in plain words. Never holds the value itself.
+
+    CheckRequest:
+      type: object
+      required: [file, questions]
+      properties:
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          description: |
+            The document as it was uploaded: a PDF, a JPEG or a PNG, judged by its first bytes, at
+            most 25 MB and 10 pages.
+        questions:
+          type: array
+          minItems: 1
+          maxItems: 20
+          description: |
+            The questions the document's case type asks about it, one per model rule. Each is
+            answered in its place; an id is echoed back, never used to match answers, so a
+            repeated id gets an answer each time. As OpenAPI sends an array in
+            multipart/form-data: one `questions` part per question, each a JSON object.
+          items:
+            $ref: '#/components/schemas/Question'
+
+    Question:
+      type: object
+      required: [id, question]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/RuleId'
+        question:
+          type: string
+          minLength: 1
+          maxLength: 300
+          description: A yes-or-no question about the document, as the case type words it.
+      examples:
+        - id: signed-by-both
+          question: Is the contract signed by both the seller and the buyer?
+
+    RuleId:
+      type: string
+      pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+      maxLength: 50
+      examples: [signed-by-both]
+
+    Check:
+      type: object
+      required: [provider, model, modelVersion, pages, durationMs, answers]
+      additionalProperties: false
+      properties:
+        provider:
+          enum: [ollama, claude, fake]
+          description: Which provider answered. The Java service records it, and never branches on it.
+        model:
+          type: string
+          description: The model, as configured, e.g. "qwen3.5:9b" or "claude-sonnet-5-5".
+        modelVersion:
+          type: string
+          description: What pins the model exactly - Ollama's digest, or the model id Claude reports.
+        pages:
+          type: integer
+          minimum: 1
+          maximum: 10
+          description: How many pages the provider was shown.
+        durationMs:
+          type: integer
+          minimum: 0
+        answers:
+          type: array
+          description: One answer per question asked, in the same order.
+          items:
+            $ref: '#/components/schemas/Answer'
+      examples:
+        - provider: ollama
+          model: qwen3.5:9b
+          modelVersion: d63f830f28d5
+          pages: 2
+          durationMs: 9120
+          answers:
+            - id: contract-complete
+              answer: 'yes'
+              evidence: 'VÂNZĂTOR ... CUMPĂRĂTOR ... Preț: 36.300 lei'
+              page: 1
+            - id: signed-by-both
+              answer: unsure
+              reason: no-evidence
+              detail: The answer quoted nothing from the document.
+
+    Answer:
+      oneOf:
+        - $ref: '#/components/schemas/AnswerGiven'
+        - $ref: '#/components/schemas/AnswerUnsure'
+      discriminator:
+        propertyName: answer
+        mapping:
+          'yes': '#/components/schemas/AnswerGiven'
+          'no': '#/components/schemas/AnswerGiven'
+          unsure: '#/components/schemas/AnswerUnsure'
+
+    AnswerGiven:
+      type: object
+      required: [id, answer, evidence, page]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/RuleId'
+        answer:
+          enum: ['yes', 'no']
+        evidence:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: |
+            The text on the page the answer rests on, as the provider quotes it. The gateway can't
+            confirm it is on the page: the admin sees it next to the document.
+        page:
+          type: integer
+          minimum: 1
+          maximum: 10
+
+    AnswerUnsure:
+      type: object
+      required: [id, answer, reason]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/RuleId'
+        answer:
+          const: unsure
+        reason:
+          enum: [model-unsure, no-evidence, not-answered, unusable-answer]
+          description: |
+            `model-unsure`: the provider said it couldn't tell. `no-evidence`: a yes or a no that
+            quoted nothing, or a page the document doesn't have. `not-answered`: the provider left
+            the question out. `unusable-answer`: the provider's answer couldn't be used at all,
+            or it declined.
+        detail:
+          type: string
+          maxLength: 200
+          description: Why, in plain words. Never quotes the document.
 
     Health:
       type: object

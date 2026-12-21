@@ -100,7 +100,8 @@ layers = [
     "ai_gateway.__main__",                # entrypoint
     "ai_gateway.app",                     # composition root: wires everything
     "ai_gateway.api",                     # HTTP layer
-    "ai_gateway.reading",                 # reading documents (ADR 0034)
+    "ai_gateway.checking",                # answering questions about documents (ADR 0040)
+    "ai_gateway.reading",                 # reading documents (ADR 0034), and the providers
     "ai_gateway.config | ai_gateway.log", # app-wide, independent of each other
 ]
 
@@ -113,5 +114,10 @@ forbidden_modules = ["synthetic_documents"]
 [[tool.importlinter.contracts]]
 name = "Only the HTTP layer and the composition root know about the web framework"
 type = "forbidden"
-source_modules = ["ai_gateway.config", "ai_gateway.log", "ai_gateway.reading"]
+source_modules = [
+    "ai_gateway.config",
+    "ai_gateway.log",
+    "ai_gateway.reading",
+    "ai_gateway.checking",
+]
 forbidden_modules = ["fastapi", "starlette", "uvicorn"]

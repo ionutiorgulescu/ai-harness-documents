@@ -10,6 +10,7 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import TypeAdapter, ValidationError
 
+from ai_gateway.api import problems
 from ai_gateway.api.problems import problem
 from ai_gateway.reading import pages, service
 from ai_gateway.reading.answers import UnusableAnswerError
@@ -41,26 +42,22 @@ async def read(
     if not 1 <= len(to_read) <= MAX_FIELDS:
         return problem(400, "Bad request", f"Send between 1 and {MAX_FIELDS} fields.")
     if file.size is not None and file.size > pages.MAX_BYTES:
-        return _too_large()
+        return problems.too_large()
     content = await file.read(pages.MAX_BYTES + 1)
     provider: Provider = request.app.state.provider
     timeout: int = request.app.state.settings.ai_read_timeout_seconds
     try:
         reading = await service.read(content, to_read, provider)
     except pages.FileTooLargeError:
-        return _too_large()
+        return problems.too_large()
     except pages.UnsupportedFileError:
-        return problem(415, "Unsupported file", "Send a PDF, a JPEG or a PNG.")
+        return problems.unsupported_file()
     except pages.UnreadableFileError as error:
-        return problem(422, "Unreadable file", str(error))
+        return problems.unreadable(str(error))
     except UnusableAnswerError as error:
         return problem(502, "Unusable answer", str(error))
     except ProviderUnavailableError as error:
-        return problem(503, "Provider unavailable", str(error) or None)
+        return problems.provider_unavailable(str(error))
     except ProviderTooSlowError:
-        return problem(504, "Provider too slow", f"No answer within {timeout} seconds.")
+        return problems.provider_too_slow(timeout)
     return JSONResponse(reading.model_dump(mode="json", exclude_none=True))
-
-
-def _too_large() -> JSONResponse:
-    return problem(413, "File too large", "A document may be at most 25 MB.")

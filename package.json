@@ -23,6 +23,7 @@
     "java:check": "services/api/gradlew -p services/api check",
     "api:dev": "services/api/gradlew -p services/api :app:bootRun",
     "readings:compare": "services/api/gradlew -p services/api -q :app:compareReadings --args",
+    "decisions:compare": "services/api/gradlew -p services/api -q :app:compareDecisions",
     "api:image": "docker build --build-context case-types=case-types --build-context contracts=contracts -t api services/api",
     "ai:check": "cd services/ai && uv sync --locked && uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run lint-imports && uv run pytest",
     "ai:dev": "uv run --project services/ai --env-file .env python -m ai_gateway",

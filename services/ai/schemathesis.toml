@@ -2,7 +2,11 @@
 
 # A file can match the contract's schema (any bytes) and still be refused for its content: not a
 # PDF, JPEG or PNG by its first bytes (415), or a damaged PDF or one over 10 pages (422). No schema
-# can describe that, so for /read those answers count as accepting valid data too.
+# can describe that, so for /read and /check those answers count as accepting valid data too.
 [[operations]]
 include-path = "/read"
+checks.positive_data_acceptance.expected-statuses = ["2xx", "413", "415", "422", "5xx"]
+
+[[operations]]
+include-path = "/check"
 checks.positive_data_acceptance.expected-statuses = ["2xx", "413", "415", "422", "5xx"]

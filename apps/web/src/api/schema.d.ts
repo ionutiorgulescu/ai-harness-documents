@@ -498,12 +498,19 @@ export interface components {
             [key: string]: string | number | boolean;
         };
         /**
-         * @description Where the application is (ADR 0037). `received`: stored, waiting to be read. `reading`: its
-         *     documents are being read. `read`: every document is read; checking it comes next. More
-         *     statuses come with the agent (phase 7).
+         * @description Where the application is (ADR 0037, 0041). It only moves forward:
+         *
+         *     - `received`: stored, waiting to be read.
+         *     - `reading`: its documents are being read.
+         *     - `read`: every document is read; checking it comes next. A case type without rules
+         *       stops here.
+         *     - `checking`: the agent is applying the case type's rules.
+         *     - `accepted`: every rule passed.
+         *     - `rejected`: a rule that rejects failed; the application's `reasons` say which.
+         *     - `with-admin`: the agent couldn't decide alone, and an admin will (phase 8).
          * @enum {string}
          */
-        ApplicationStatus: "received" | "reading" | "read";
+        ApplicationStatus: "received" | "reading" | "read" | "checking" | "accepted" | "rejected" | "with-admin";
         /** @description The case type and version an application was sent with. */
         ApplicationCaseType: {
             id: components["schemas"]["CaseTypeId"];
@@ -526,6 +533,11 @@ export interface components {
             sentAt: string;
             values: components["schemas"]["FieldValues"];
             documents: components["schemas"]["SentDocument"][];
+            /**
+             * @description Only when `rejected`: why, one reason per failed rule, in the case type's own words
+             *     (ADR 0033). They hold no personal data.
+             */
+            reasons?: string[];
         };
         /** @description A document as stored. Its file's name isn't kept (ADR 0027). */
         SentDocument: {

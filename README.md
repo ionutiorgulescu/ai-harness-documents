@@ -52,29 +52,30 @@ Why each part is there, and what was traded off: [architecture decisions](docs/a
 
 ## Status
 
-**Phase 6 of 11, reading the documents.** Each application's documents are now read by a vision
-model, field by field:
+**Phase 7 of 11, the agent applies the rules.** After its documents are read, each application
+is decided:
 
-- The model gateway's `POST /read` takes a document and the fields to read, renders its pages to
-  images, asks the model once, and checks every value against its field: each comes back with the
-  text it was read from and its page, or as "not read" with why
-  ([0034](docs/adr/0034-reading-documents-with-a-vision-model.md)).
-- Ollama's `qwen3.5:9b` reads on this machine by default; Claude Sonnet 5.5 reads when it is
-  switched on with a key ([0035](docs/adr/0035-providers-and-models-for-reading.md)).
-- A worker in the API takes each application off the queue, sends its documents to the gateway
-  and saves one reading per document, read once; a message that keeps failing ends in the
-  dead-letter queue ([0036](docs/adr/0036-readings-and-the-worker.md)). Applicants see their
-  application go from received to reading to read
-  ([0037](docs/adr/0037-applicants-see-reading.md)).
-- What was read is encrypted by the API before it is saved, with its own key
-  ([0038](docs/adr/0038-readings-encrypted-in-the-api.md)).
-- Synthetic documents, stamped SPECIMEN, are generated with the values they hold, so a reading can
-  be compared with the truth: the "good" case's 15 fields all came back right, one name in another
-  word order.
+- The case type's fixed rules run in code, on the form and the readings; the model rules go to
+  the gateway's `POST /check`, one call per document, and each question comes back yes or no with
+  the text it is based on and its page, or unsure with why
+  ([0039](docs/adr/0039-the-agent-runs-rules-in-code.md),
+  [0040](docs/adr/0040-model-checks.md)).
+- The outcome follows [0033](docs/adr/0033-rule-format.md): a failed `reject` rule rejects, with
+  every reason; a failed `admin` rule, an unsure answer or a field that wasn't read sends it to a
+  person; otherwise it is accepted.
+- Each application is decided once, and every step (each rule, each model call, the outcome) goes
+  to an insert-only audit log, its values and evidence encrypted
+  ([0041](docs/adr/0041-decisions-and-the-audit-log.md)).
+- The applicant sees the outcome, with the reasons when it isn't accepted, and gets an email when
+  it is accepted or rejected.
+- All ten synthetic cases, sent from the browser and decided with Ollama, reached the outcome they
+  should. Running them showed that a Romanian ID card prints the surname first, so names now match
+  with their words in any order ([0042](docs/adr/0042-names-match-in-any-order.md)).
 
-Phase 5 wrote the car sale's rules; phase 4 let applicants send an application; phase 3 made each
-process a versioned file; phase 2 added login. Next, the agent applies the rules to the readings
-(phase 7). The full list is in the [plan](docs/plan/plan.md).
+Phase 6 read the documents with a vision model; phase 5 wrote the car sale's rules; phase 4 let
+applicants send an application; phase 3 made each process a versioned file; phase 2 added login.
+Next, an admin page for the applications sent to a person (phase 8). The full list is in the
+[plan](docs/plan/plan.md).
 
 ## Case types
 
@@ -105,7 +106,7 @@ yes-or-no question about one document. Both say `ifFails: reject` or `ifFails: a
 [`FixedChecks.java`](services/api/core/src/main/java/lab/aidocuments/core/rules/FixedChecks.java);
 a new kind of check is new code there, a new combination is only a new version of the file.
 
-## Reading documents
+## Reading documents and deciding
 
 The worker reads every application sent, through the model gateway, which runs in Docker Compose
 and asks Ollama on the host by default. To read with Claude instead, set `AI_PROVIDER=claude` and
@@ -124,6 +125,15 @@ pnpm readings:compare ".local/synthetic-documents/good"
 folder) and compares each field with the case's `values.json`. It shows values only when the
 uploaded files are the case's own synthetic files; for any other application it shows verdicts
 only.
+
+To see how the agent decides, send the cases and run:
+
+```bash
+pnpm decisions:compare
+```
+
+It finds each case's application by its files and lists its outcome next to the ones
+`values.json` expects, with the rules that didn't pass and the reasons.
 
 ## How it's checked
 
