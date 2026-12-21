@@ -106,9 +106,12 @@ class DecidingTest extends ApiTest {
         JsonNode secret = JSON.readTree(codec.open(stored, id, "audit/1"));
         assertThat(secret.path("values").get(0).asString()).isEqualTo(DecidedApplications.CNP);
 
-        Email email = sendUntilEmailed(to);
+        Email email = emailedTo(relay, to);
         assertThat(email.subject()).isEqualTo("Your application was accepted: Sell a car");
-        assertThat(email.text()).contains(id.toString()).doesNotContain(DecidedApplications.CNP);
+        assertThat(email.text())
+                .contains(id.toString())
+                .contains("was checked and accepted")
+                .doesNotContain(DecidedApplications.CNP);
     }
 
     @Test
@@ -121,7 +124,7 @@ class DecidingTest extends ApiTest {
         sent.decideUntil(id, "rejected");
 
         assertThat(reasons(id)).isEqualTo("[\"The price you typed is not the one in the contract.\"]");
-        Email email = sendUntilEmailed(to);
+        Email email = emailedTo(relay, to);
         assertThat(email.subject()).isEqualTo("Your application was not accepted: Sell a car");
         assertThat(email.text()).contains("- The price you typed is not the one in the contract.");
     }
@@ -202,23 +205,5 @@ class DecidingTest extends ApiTest {
                 .param(id)
                 .query(Integer.class)
                 .single();
-    }
-
-    /** Sends due outbox rows, a batch at a time, until the email to {@code to} has gone. */
-    private Email sendUntilEmailed(String to) {
-        for (int batch = 0; batch < 50; batch++) {
-            var email =
-                    EMAILS.sent().stream().filter(sent -> sent.to().equals(to)).findFirst();
-            if (email.isPresent()) {
-                return email.get();
-            }
-            if (relay.sendDue() == 0) {
-                break;
-            }
-        }
-        return EMAILS.sent().stream()
-                .filter(sent -> sent.to().equals(to))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("No email to " + to));
     }
 }

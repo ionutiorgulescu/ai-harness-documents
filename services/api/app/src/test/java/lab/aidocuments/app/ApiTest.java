@@ -2,7 +2,9 @@ package lab.aidocuments.app;
 
 import java.net.http.HttpResponse;
 import java.time.Clock;
+import lab.aidocuments.app.emails.Email;
 import lab.aidocuments.app.emails.Emails;
+import lab.aidocuments.app.outbox.OutboxRelay;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -73,5 +75,23 @@ abstract class ApiTest {
                 admin ? TestKeycloak.newAdmin() : TestKeycloak.APPLICANT,
                 admin ? TestKeycloak.ADMIN_PASSWORD : TestKeycloak.APPLICANT_PASSWORD);
         return browser;
+    }
+
+    /** Sends due outbox rows, a batch at a time, until the email to {@code to} has gone. */
+    static Email emailedTo(OutboxRelay relay, String to) {
+        for (int batch = 0; batch < 50; batch++) {
+            var email =
+                    EMAILS.sent().stream().filter(sent -> sent.to().equals(to)).findFirst();
+            if (email.isPresent()) {
+                return email.get();
+            }
+            if (relay.sendDue() == 0) {
+                break;
+            }
+        }
+        return EMAILS.sent().stream()
+                .filter(sent -> sent.to().equals(to))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("No email to " + to));
     }
 }

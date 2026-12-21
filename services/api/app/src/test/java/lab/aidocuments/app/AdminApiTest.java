@@ -7,6 +7,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import lab.aidocuments.app.emails.Email;
+import lab.aidocuments.app.outbox.OutboxRelay;
 import lab.aidocuments.app.readings.ReadingWorker;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +41,9 @@ class AdminApiTest extends ApiTest {
     @Autowired
     private S3Client s3;
 
+    @Autowired
+    private OutboxRelay relay;
+
     private DecidedApplications sent;
 
     @BeforeEach
@@ -55,11 +60,15 @@ class AdminApiTest extends ApiTest {
 
     /** The good case, but the model couldn't tell whether both parties signed. */
     private UUID withAdmin() throws InterruptedException {
+        return withAdmin("admin-" + UUID.randomUUID() + "@example.test", "deciding-test");
+    }
+
+    private UUID withAdmin(String email, String subject) throws InterruptedException {
         TestGateway.reads(DecidedApplications.goodReadings());
         Map<String, String> answers = new HashMap<>(DecidedApplications.ALL_YES);
         answers.remove("signed-by-both"); // answered unsure
         TestGateway.answers(answers);
-        UUID id = sent.send(DecidedApplications.GOOD_FORM, "admin-" + UUID.randomUUID() + "@example.test");
+        UUID id = sent.send(DecidedApplications.GOOD_FORM, email, subject);
         sent.decideUntil(id, "with-admin");
         return id;
     }
@@ -205,6 +214,131 @@ class AdminApiTest extends ApiTest {
                         .statusCode())
                 .isEqualTo(403);
         assertThat(accessLog(id)).isEmpty();
+    }
+
+    @Test
+    void approving_accepts_it_logs_it_and_emails_the_applicant() throws InterruptedException {
+        String to = "approved-" + UUID.randomUUID() + "@example.test";
+        UUID id = withAdmin(to, "deciding-test");
+
+        HttpResponse<String> response = review(signedIn("admins"), id, "{\"decision\": \"approve\"}");
+
+        assertThat(response.statusCode()).isEqualTo(201);
+        JsonNode review = JSON.readTree(response.body());
+        assertThat(review.path("decision").asString()).isEqualTo("approve");
+        assertThat(review.has("reason")).isFalse();
+        assertThat(sent.status(id)).isEqualTo("accepted");
+        assertThat(accessLog(id))
+                .singleElement()
+                .satisfies(row -> assertThat(row).containsEntry("action", "approved"));
+        Email email = emailedTo(relay, to);
+        assertThat(email.subject()).startsWith("Your application was accepted");
+        assertThat(email.text()).contains("was checked by a person on our team and accepted");
+    }
+
+    @Test
+    void rejecting_shows_the_admins_reason_to_the_applicant_and_emails_it() throws InterruptedException {
+        String username = TestKeycloak.newApplicant();
+        String to = "rejected-" + UUID.randomUUID() + "@example.test";
+        UUID id = withAdmin(to, TestKeycloak.userId("applicants", username));
+        String reason = "The contract isn't signed by the buyer. Send it again with both signatures.";
+
+        HttpResponse<String> response =
+                review(signedIn("admins"), id, "{\"decision\": \"reject\", \"reason\": \"  " + reason + " \"}");
+
+        assertThat(response.statusCode()).isEqualTo(201);
+        assertThat(JSON.readTree(response.body()).path("reason").asString()).isEqualTo(reason);
+        assertThat(sent.status(id)).isEqualTo("rejected");
+        assertThat(accessLog(id))
+                .singleElement()
+                .satisfies(row -> assertThat(row).containsEntry("action", "rejected"));
+        JsonNode mine = JSON.readTree(
+                get(signedInAsApplicant(username), "/applications/" + id).body());
+        assertThat(mine.path("status").asString()).isEqualTo("rejected");
+        assertThat(mine.path("reasons").valueStream().map(JsonNode::asString).toList())
+                .containsExactly(reason);
+        Email email = emailedTo(relay, to);
+        assertThat(email.subject()).startsWith("Your application was not accepted");
+        assertThat(email.text())
+                .contains("was checked by a person on our team and not accepted")
+                .contains("- " + reason);
+    }
+
+    @Test
+    void the_first_decision_wins_and_a_second_changes_nothing() throws InterruptedException {
+        UUID id = withAdmin();
+        review(signedIn("admins"), id, "{\"decision\": \"approve\"}");
+
+        HttpResponse<String> second =
+                review(signedIn("admins"), id, "{\"decision\": \"reject\", \"reason\": \"Too late.\"}");
+
+        assertThat(second.statusCode()).isEqualTo(409);
+        assertThat(sent.status(id)).isEqualTo("accepted");
+        assertThat(accessLog(id))
+                .singleElement()
+                .satisfies(row -> assertThat(row).containsEntry("action", "approved"));
+        assertThat(jdbc.sql("SELECT decision FROM reviews WHERE application_id = ?")
+                        .param(id)
+                        .query(String.class)
+                        .list())
+                .containsExactly("approve");
+    }
+
+    @Test
+    void what_the_agent_decided_isnt_for_an_admin() throws InterruptedException {
+        TestGateway.reads(DecidedApplications.goodReadings());
+        TestGateway.answers(DecidedApplications.ALL_YES);
+        UUID id = sent.send(DecidedApplications.GOOD_FORM, "agent-" + UUID.randomUUID() + "@example.test");
+        sent.decideUntil(id, "accepted");
+
+        HttpResponse<String> response =
+                review(signedIn("admins"), id, "{\"decision\": \"reject\", \"reason\": \"No.\"}");
+
+        assertThat(response.statusCode()).isEqualTo(409);
+        assertThat(sent.status(id)).isEqualTo("accepted");
+        assertThat(accessLog(id)).isEmpty();
+    }
+
+    @Test
+    void a_reject_needs_a_reason_of_at_most_1000_characters() throws InterruptedException {
+        UUID id = withAdmin();
+        Browser admin = signedIn("admins");
+
+        for (String body : List.of(
+                "{\"decision\": \"reject\"}",
+                "{\"decision\": \"reject\", \"reason\": \"   \"}",
+                "{\"decision\": \"reject\", \"reason\": \"" + "x".repeat(1001) + "\"}",
+                "{\"decision\": \"maybe\"}",
+                "{}")) {
+            assertThat(review(admin, id, body).statusCode()).as(body).isEqualTo(400);
+        }
+        assertThat(sent.status(id)).isEqualTo("with-admin");
+        assertThat(accessLog(id)).isEmpty();
+    }
+
+    @Test
+    void only_admins_with_the_csrf_token_decide() throws InterruptedException {
+        UUID id = withAdmin();
+        String approve = "{\"decision\": \"approve\"}";
+
+        assertThat(review(signedIn("applicants"), id, approve).statusCode()).isEqualTo(403);
+        assertThat(ApiContract.check(
+                                "POST",
+                                signedIn("admins")
+                                        .postJson(api() + "/admin/applications/" + id + "/review", Map.of(), approve))
+                        .statusCode())
+                .isEqualTo(403);
+        assertThat(review(signedIn("admins"), UUID.randomUUID(), approve).statusCode())
+                .isEqualTo(404);
+        assertThat(sent.status(id)).isEqualTo("with-admin");
+    }
+
+    /** As the admin's page sends it: JSON, with the CSRF token. */
+    private HttpResponse<String> review(Browser browser, UUID id, String body) {
+        String token = browser.cookie("XSRF-TOKEN").orElse("");
+        return ApiContract.check(
+                "POST",
+                browser.postJson(api() + "/admin/applications/" + id + "/review", Map.of("X-XSRF-TOKEN", token), body));
     }
 
     private static JsonNode entry(JsonNode list, UUID id) {

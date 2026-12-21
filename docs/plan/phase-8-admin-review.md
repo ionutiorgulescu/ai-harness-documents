@@ -159,6 +159,18 @@ gets a conflict. The applicant's page shows an admin's reason when it rejects.
 
 _You see:_ API tests for both decisions, the conflict, and the email.
 
+**Done (2026-12-21).** `POST /admin/applications/{id}/review` takes a sealed `ReviewRequest`
+that Jackson picks by `decision`, with the reason checked by Bean Validation, so a reject without
+a reason, a blank one, one over 1000 characters or an unknown decision is a `400` before any code
+runs. `Reviews.decide` does everything in one transaction. The status moves out of `with-admin`
+with a conditional `UPDATE`, which is the gate: a second admin waits for the row's lock, matches
+nothing, and gets a `409` with nothing written. The review row, an `approved` or `rejected`
+access-log row and the email follow. The email is the agent's decided email, saying the
+application was "checked by a person on our team", with the admin's reason as the one reason. `RejectionReasons` gives the applicant the admin's reason when an admin
+rejected, otherwise the case type's. `AdminApiTest` covers approving, rejecting as seen by a real
+applicant and in the email, the second decision, an application the agent decided, the bad
+requests, and refusals without the admin realm or the CSRF token.
+
 ### 8.6 The admin's pages
 
 In the web app: the queue, and the review page with the reasons first, every rule's result and
@@ -185,5 +197,5 @@ _You see:_ the pull request with CI green; then you merge.
 
 - **Sending back to the agent (from 7.5):** an admin asking for an application to be decided
   again, after a model upgrade for example. Not in this phase; revisit with the evals (phase 11).
-- **What the admin's email says (8.5):** the same subjects as the agent's, or a line saying a
-  person decided it.
+- **What the admin's email says (8.5):** decided: the same subjects as the agent's, and the text
+  says a person on the team checked it.

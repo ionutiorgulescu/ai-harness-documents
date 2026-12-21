@@ -72,12 +72,17 @@ final class DecidedApplications {
 
     /** A car sale, version 2, with its three documents in S3, on the queue. */
     UUID send(String form, String email) {
+        return send(form, email, "deciding-test");
+    }
+
+    /** As {@link #send(String, String)}, from the applicant with this Keycloak user id. */
+    UUID send(String form, String email, String subject) {
         UUID id = UUID.randomUUID();
         jdbc.sql("""
                         INSERT INTO applications (id, applicant_subject, applicant_email, case_type_id,
                             case_type_version, status, form_values, sent_at)
-                        VALUES (?, 'deciding-test', ?, 'car-sale', 2, 'received', ?::jsonb, ?)""")
-                .params(id, email, form, OffsetDateTime.ofInstant(SENT_AT, ZoneOffset.UTC))
+                        VALUES (?, ?, ?, 'car-sale', 2, 'received', ?::jsonb, ?)""")
+                .params(id, subject, email, form, OffsetDateTime.ofInstant(SENT_AT, ZoneOffset.UTC))
                 .update();
         document(id, "id-card", "image/jpeg", JPEG);
         document(id, "sale-contract", "application/pdf", PDF);
