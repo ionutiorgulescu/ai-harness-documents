@@ -213,6 +213,10 @@ Every check, the README's status, the private notes, and the pull request.
 
 _You see:_ the pull request with CI green; then you merge.
 
+**Done (2026-12-21).** `pnpm check` passes (TypeScript, Java, Python), as do commitlint, the
+published-check, the Compose config and both Docker images. The README's status is phase 8, with
+a section on reviewing as an admin; the plan's table has rows for ADRs 0043 and 0044.
+
 ## Decided during this phase
 
 ## To decide during this phase
