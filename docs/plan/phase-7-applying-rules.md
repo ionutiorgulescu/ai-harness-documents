@@ -252,6 +252,15 @@ Every check, the README's status, the private notes, and the pull request.
 
 _You see:_ the pull request with CI green; then you merge.
 
+**Done (2026-12-21).** Every check passes locally, as CI runs them: TypeScript (96 tests and the
+build), Java (224 tests, with Testcontainers), the gateway (87 tests and its linters),
+commitlint, the published case types, the Compose file and both images. The README's status
+describes phase 7.
+
+Two small fixes came with it. The gateway client now speaks HTTP/1.1: the JDK's default offered
+an HTTP/2 upgrade on every request, which the gateway refused with two warnings. A test checks
+that no `Upgrade` header arrives. Type patterns whose variable is never read now use `_`.
+
 ## Decided during this phase
 
 - **Where the decision emails go (7.5):** the account's verified address is saved on the

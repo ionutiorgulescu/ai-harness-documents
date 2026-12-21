@@ -10,7 +10,7 @@ documents and other rules can be added later without changing the code.
 
 Status: phases 1 (the walking skeleton), 2 (login), 3 (case types), 4 (submitting an
 application), 5 (rules for the car sale) and 6 (reading the documents) done and merged; phase 7
-(the agent applies the rules) planned. Each phase is detailed and agreed before any code is written.
+(the agent applies the rules) built, its pull request in review. Each phase is detailed and agreed before any code is written.
 
 ## 1. Decisions so far
 
@@ -20,6 +20,7 @@ was chosen and the trade-offs accepted. New decisions get an ADR in the same pul
 | Topic                 | Decision                                                                                                                                                                  | ADR                                                                                           |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Decisions             | Recorded as ADRs, with why and trade-offs.                                                                                                                                | [0001](../adr/0001-record-decisions-as-adrs.md)                                               |
+| Names                 | The same words in any order are the same name; case, spacing and diacritics never matter.                                                                                 | [0042](../adr/0042-names-match-in-any-order.md)                                               |
 | Repo                  | Public portfolio repo. Tooling and conventions taken from `ai-harness-lab` (lint, CI, ADRs, contract-first API, Conventional Commits, one PR per block). No code from it. | –                                                                                             |
 | Stack                 | React + Vite web app; Java / Spring Boot API with the agent harness; Python model gateway.                                                                                | [0002](../adr/0002-stack-and-service-split.md)                                                |
 | Model                 | The gateway switches between Ollama (local) and the Claude API through config.                                                                                            | [0003](../adr/0003-switchable-model-provider.md)                                              |
