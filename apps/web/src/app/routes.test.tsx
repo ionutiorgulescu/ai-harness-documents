@@ -136,7 +136,7 @@ const REVIEW: AdminApplication = {
       reason: 'The price you typed is not the one in the contract.',
       sentToAdmin: false,
       check: 'same-number',
-      fields: ['price'],
+      fields: ['form.price', 'id-card.full-name'],
       values: [25000, 25000],
       missing: [],
     },
@@ -565,7 +565,7 @@ describe('reviewing an application', () => {
     expect(screen.getByRole('rowheader', { name: 'Full name' })).toBeInTheDocument();
     expect(screen.getByText(/Not read: unreadable/)).toBeInTheDocument();
     expect(screen.getByRole('rowheader', { name: 'Price' })).toBeInTheDocument();
-    expect(screen.getByText('Price: 25000 · 25000')).toBeInTheDocument();
+    expect(screen.getByText('Price, Full name: 25000 · 25000')).toBeInTheDocument();
   });
 
   it('approves only once confirmed, with the CSRF token, then shows the decision', async () => {

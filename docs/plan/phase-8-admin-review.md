@@ -197,6 +197,16 @@ approved, one rejected with a reason. The applicant's page and inbox show each o
 
 _You see:_ the review page on real flows, and the applicant's emails.
 
+**Done (2026-12-21).** With the API restarted on V8 and an admin signed in with their
+authenticator, the queue listed five applications. Only the three that `decisions:compare`
+matched to synthetic cases were opened. `late-filing` was approved after confirming; for
+`old-certificate`, "Reject" without a reason was refused, then it was rejected with one. A file
+opened inline from the API. The database then held one review of each kind, and the access log
+had the views, the opened file and both decisions, but nothing for listing. Both emails went out
+through Brevo on the first try, saying a person checked the application, and the applicant's page
+showed the admin's reason. One flaw found and fixed: rules name fields as `form.sold-on` or
+`tax-certificate.issued-on`, which the page showed raw; labels are now keyed by those names too.
+
 ### 8.8 Checks, CI and docs
 
 Every check, the README's status, the private notes, and the pull request.

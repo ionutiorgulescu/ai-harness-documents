@@ -160,9 +160,16 @@ export function AdminApplicationPage() {
 function fieldLabels(caseType: CaseType | null, application: AdminApplication) {
   const labels = new Map<string, string>();
   if (caseType?.version === application.caseType.version) {
-    for (const field of caseType.form) labels.set(field.id, field.label);
-    for (const document of caseType.documents)
-      for (const field of document.read) labels.set(field.id, field.label);
+    for (const field of caseType.form) {
+      labels.set(field.id, field.label);
+      labels.set(`form.${field.id}`, field.label); // as rules name it
+    }
+    for (const document of caseType.documents) {
+      for (const field of document.read) {
+        labels.set(field.id, field.label);
+        labels.set(`${document.id}.${field.id}`, field.label); // as rules name it
+      }
+    }
   }
   return (id: string) => labels.get(id) ?? id;
 }
