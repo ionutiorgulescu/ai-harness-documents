@@ -52,59 +52,26 @@ Why each part is there, and what was traded off: [architecture decisions](docs/a
 
 ## Status
 
-**Phase 7 of 11, the agent applies the rules.** After its documents are read, each application
-is decided:
+**Phase 8 of 11, an admin reviews.** What the agent sends to a person, an admin decides:
 
-- The case type's fixed rules run in code, on the form and the readings; the model rules go to
-  the gateway's `POST /check`, one call per document, and each question comes back yes or no with
-  the text it is based on and its page, or unsure with why
-  ([0039](docs/adr/0039-the-agent-runs-rules-in-code.md),
-  [0040](docs/adr/0040-model-checks.md)).
-- The outcome follows [0033](docs/adr/0033-rule-format.md): a failed `reject` rule rejects, with
-  every reason; a failed `admin` rule, an unsure answer or a field that wasn't read sends it to a
-  person; otherwise it is accepted.
-- Each application is decided once, and every step (each rule, each model call, the outcome) goes
-  to an insert-only audit log, its values and evidence encrypted
-  ([0041](docs/adr/0041-decisions-and-the-audit-log.md)).
-- The applicant sees the outcome, with the reasons when it isn't accepted, and gets an email when
-  it is accepted or rejected.
-- All ten synthetic cases, sent from the browser and decided with Ollama, reached the outcome they
-  should. Running them showed that a Romanian ID card prints the surname first, so names now match
-  with their words in any order ([0042](docs/adr/0042-names-match-in-any-order.md)).
+- The admin's page lists the applications waiting, oldest first, each with why it's there. Its
+  review page shows that first (each rule that sent it, with the values compared, or the model's
+  answer, evidence and page), then every document with what was read from it, the form, and every
+  rule's result ([0043](docs/adr/0043-admins-decide-with-admin-applications.md)).
+- Files open from the API, which streams them from S3, inline and never cached; the bucket is
+  never reachable from the browser.
+- Approve, or reject with a reason for the applicant. The status, the review, the access-log row
+  and the email are written in one transaction, and the first decision wins: a second is refused.
+  The applicant's page shows the admin's reason, and the email says a person checked it.
+- Every view of personal data and every decision is written to an insert-only access log before
+  anything is shown: the admin, what they did, the application and the document, by id only
+  ([0044](docs/adr/0044-admins-and-personal-data.md)).
+- From the browser, one synthetic case was approved and one rejected; both emails arrived.
 
-Phase 6 read the documents with a vision model; phase 5 wrote the car sale's rules; phase 4 let
-applicants send an application; phase 3 made each process a versioned file; phase 2 added login.
-Next, an admin page for the applications sent to a person (phase 8). The full list is in the
-[plan](docs/plan/plan.md).
-
-## Case types
-
-A case type is a YAML file under `case-types/<id>/`, one file per version
-([ADR 0024](docs/adr/0024-case-type-format-and-schema.md)). Its shape is
-[`contracts/case-type.schema.json`](contracts/case-type.schema.json); editors that read the
-`yaml-language-server` line at the top of each file check it as you type.
-
-A published version never changes, because applications refer to it
-([ADR 0025](docs/adr/0025-case-type-versions.md)). To change a case type, add its next version:
-
-1. Copy `case-types/<id>/<n>.yaml` to `case-types/<id>/<n+1>.yaml`, set `version: <n+1>`, and
-   make the change there.
-2. Run `pnpm case-types:check`, which checks each file against the schema and gives the line of
-   each problem. `pnpm test`, and the API at start-up, also check that the file is where its `id`
-   and `version` say, and that versions run from 1 without gaps.
-3. Restart the API: it records the new version, and new applications use it.
-
-Editing or deleting a published file fails twice: in CI (the "Published case types unchanged"
-job), and at start-up, where the API compares each file with the SHA-256 it recorded in Postgres
-the first time it loaded it.
-
-A case type's `rules` list fixed checks, model checks and escalations
-([ADR 0033](docs/adr/0033-rule-format.md)). A fixed rule names a check from the API's core and the
-fields it looks at (`form.<field>`, `<document>.<field>` or `today`); a model rule asks one
-yes-or-no question about one document. Both say `ifFails: reject` or `ifFails: admin`, with a
-`reason`. The checks a file may name are listed in
-[`FixedChecks.java`](services/api/core/src/main/java/lab/aidocuments/core/rules/FixedChecks.java);
-a new kind of check is new code there, a new combination is only a new version of the file.
+Phase 7 decided each application from the case type's rules, in code and with a model; phase 6
+read the documents with a vision model; phase 5 wrote the car sale's rules; phase 4 let applicants
+send an application; phase 3 made each process a versioned file; phase 2 added login. Next, the
+applicant's page (phase 9). The full list is in the [plan](docs/plan/plan.md).
 
 ## Reading documents and deciding
 
@@ -212,6 +179,14 @@ created; `pnpm infra:up` then starts fresh. To work on the gateway itself, stop 
 (`docker compose --project-directory . -f infra/docker-compose.yml stop ai-gateway`) and run
 `pnpm ai:dev`, which takes the same port. Keycloak imports the realm files
 (`infra/keycloak/realms/`) only into a fresh database, so a change to them needs a reset.
+
+## Reviewing as an admin
+
+Sign in at http://127.0.0.1:5174/admin with an admins-realm account and its authenticator code.
+The page lists what waits for a person; each application opens to the review, where "Open the
+file" streams a document and Approve or Reject decides, after a confirmation. Opening a review or
+a file, approving and rejecting each add a row to `access_log` in Postgres; listing doesn't, as
+the list holds no personal data.
 
 ## Personal data
 

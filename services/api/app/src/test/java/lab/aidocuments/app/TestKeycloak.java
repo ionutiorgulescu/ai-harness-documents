@@ -241,7 +241,7 @@ public final class TestKeycloak {
         kcadm(KEYCLOAK, "delete", "users/" + userId(realm, username) + "/credentials/" + credentialId, "-r", realm);
     }
 
-    private static String userId(String realm, String username) {
+    static String userId(String realm, String username) {
         return kcadm(
                         KEYCLOAK,
                         "get",

@@ -11,7 +11,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The decision email (ADR 0041): accepted, or rejected with every reason. The reasons are the case
+ * The decision email (ADR 0041, 0043): accepted, or rejected with every reason, saying when a
+ * person decided it. The reasons are the case
  * type's own text; nothing from the form or the documents is in it (ADR 0010).
  */
 @Component
@@ -36,16 +37,19 @@ class DecidedEmailSender implements OutboxSender {
         String to = decided.path("to").asString();
         String title = decided.path("caseTypeTitle").asString();
         String reference = decided.path("applicationId").asString();
+        // An admin's decision says so (ADR 0043); the agent's says only that it was checked.
+        String checked = decided.path("byPerson").asBoolean(false) ? "checked by a person on our team" : "checked";
         if ("accepted".equals(decided.path("outcome").asString())) {
-            emails.send(new Email(to, "Your application was accepted: " + title, """
+            emails.send(
+                    new Email(to, "Your application was accepted: " + title, """
                     Hello,
 
-                    Your application "%s" was checked and accepted.
+                    Your application "%s" was %s and accepted.
 
                     Your reference: %s
 
                     Document checks
-                    """.formatted(title, reference)));
+                    """.formatted(title, checked, reference)));
             return;
         }
         List<String> reasons = new ArrayList<>();
@@ -53,7 +57,7 @@ class DecidedEmailSender implements OutboxSender {
         emails.send(new Email(to, "Your application was not accepted: " + title, """
                 Hello,
 
-                Your application "%s" was checked and not accepted, because:
+                Your application "%s" was %s and not accepted, because:
 
                 %s
 
@@ -63,6 +67,6 @@ class DecidedEmailSender implements OutboxSender {
 
                 Document checks
                 """.formatted(
-                        title, String.join("\n", reasons), reference)));
+                        title, checked, String.join("\n", reasons), reference)));
     }
 }

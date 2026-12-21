@@ -68,7 +68,8 @@ without trusting the code to re-derive it.
 - A migration adds the decisions and audit tables, the new statuses, and insert-only grants.
 - The writes use SQL through JdbcClient, as [0026](0026-data-access-spring-data-jdbc.md) says for
   writes that depend on rows already there.
-- The admin page (phase 8) reads the log; admins' reads and decisions go into the same log.
+- The admin page (phase 8) reads the log. Admins' reads and decisions go to an access log of
+  their own ([0044](0044-admins-and-personal-data.md)).
 
 ## Revisit when
 

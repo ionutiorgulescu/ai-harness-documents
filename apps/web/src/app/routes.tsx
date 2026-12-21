@@ -1,8 +1,10 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { redirect, type LoaderFunctionArgs, type RouteObject } from 'react-router';
+import { adminApplicationQuery, reviewQueueQuery } from '../admin/queries';
 import { applicationQuery, applicationsQuery } from '../applications/queries';
 import { caseTypeQuery, caseTypesQuery } from '../casetypes/queries';
-import { AdminPage } from '../pages/AdminPage';
+import type { AdminApplicationData } from '../pages/AdminApplicationPage';
+import type { AdminData } from '../pages/AdminPage';
 import { ApplicationPage, type ApplicationData } from '../pages/ApplicationPage';
 import { ApplicationsPage, type ApplicationsData } from '../pages/ApplicationsPage';
 import { CaseTypePage } from '../pages/CaseTypePage';
@@ -82,8 +84,35 @@ export function routes(queryClient: QueryClient): RouteObject[] {
           // Not guarded by redirects: the page itself offers the admin sign-in, or explains that
           // an applicant's session can't be used here.
           path: 'admin',
-          element: <AdminPage />,
-          loader: () => currentUser(queryClient),
+          // Admin pages load on first visit, so applicants never download them.
+          lazy: async () => ({ Component: (await import('../pages/AdminPage')).AdminPage }),
+          loader: async (): Promise<AdminData> => {
+            const me = await currentUser(queryClient);
+            if (me === null) return { me };
+            if (me.realm === 'applicants') return { me: { ...me, realm: 'applicants' } };
+            return {
+              me: { ...me, realm: 'admins' },
+              queue: await queryClient.query(reviewQueueQuery),
+            };
+          },
+        },
+        {
+          path: 'admin/applications/:applicationId',
+          lazy: async () => ({
+            Component: (await import('../pages/AdminApplicationPage')).AdminApplicationPage,
+          }),
+          loader: async ({ params }): Promise<AdminApplicationData | Response> => {
+            const me = await requireRealm(queryClient, 'admins')();
+            if (me instanceof Response) return me;
+            const application = await queryClient.query(
+              adminApplicationQuery(params.applicationId ?? ''),
+            );
+            const caseType =
+              application === null
+                ? null
+                : await queryClient.query(caseTypeQuery(application.caseType.id));
+            return { application, caseType };
+          },
         },
         { path: '*', element: <NotFoundPage /> },
       ],

@@ -145,3 +145,52 @@ export async function getApplication(id: string): Promise<Application | null> {
   if (response.status === 404) return null;
   throw new Error(`GET /applications/${id} answered ${response.status}`);
 }
+
+export type AdminApplicationSummary = components['schemas']['AdminApplicationSummary'];
+export type AdminApplication = components['schemas']['AdminApplication'];
+export type AdminDocument = components['schemas']['AdminDocument'];
+export type RuleOutcome = components['schemas']['RuleOutcome'];
+export type Review = components['schemas']['Review'];
+export type ReviewRequest = components['schemas']['ReviewRequest'];
+
+/** The applications waiting for a person, oldest first, each with why it's there (admins only). */
+export async function getReviewQueue(): Promise<AdminApplicationSummary[]> {
+  const { data, response } = await api.GET('/admin/applications');
+  if (!data) throw new Error(`GET /admin/applications answered ${response.status}`);
+  return data;
+}
+
+/**
+ * One application as an admin reviews it, or `null` when there is none with that id. The API
+ * logs every time this is fetched (ADR 0044).
+ */
+export async function getAdminApplication(id: string): Promise<AdminApplication | null> {
+  const { data, response } = await api.GET('/admin/applications/{id}', {
+    params: { path: { id } },
+  });
+  if (data) return data;
+  if (response.status === 404) return null;
+  throw new Error(`GET /admin/applications/${id} answered ${response.status}`);
+}
+
+/**
+ * Where an uploaded file opens: streamed by the API, logged, never cached (ADR 0044). A plain link,
+ * so the browser shows it with its own PDF or image viewer.
+ */
+export function documentUrl(applicationId: string, documentId: string): string {
+  return `/api/admin/applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(documentId)}`;
+}
+
+/** What deciding came to: saved, or someone decided first (409). */
+export type ReviewResult = { kind: 'saved'; review: Review } | { kind: 'decided-already' };
+
+/** Approves, or rejects with a reason; anything but the answers above throws. */
+export async function reviewApplication(id: string, request: ReviewRequest): Promise<ReviewResult> {
+  const { data, response } = await api.POST('/admin/applications/{id}/review', {
+    params: { header: { 'X-XSRF-TOKEN': cookie('XSRF-TOKEN') ?? '' }, path: { id } },
+    body: request,
+  });
+  if (data) return { kind: 'saved', review: data };
+  if (response.status === 409) return { kind: 'decided-already' };
+  throw new Error(`POST /admin/applications/${id}/review answered ${response.status}`);
+}

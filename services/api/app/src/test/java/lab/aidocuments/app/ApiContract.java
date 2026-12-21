@@ -68,6 +68,24 @@ public final class ApiContract {
         }
         declared = resolve(declared);
 
+        // Every header the contract requires is there, with its value when it names one.
+        for (Map.Entry<String, JsonNode> header : declared.path("headers").properties()) {
+            JsonNode spec = resolve(header.getValue());
+            String value = response.headers().firstValue(header.getKey()).orElse(null);
+            if (value == null) {
+                if (spec.path("required").asBoolean(false)) {
+                    throw new AssertionError(
+                            where + ": no " + header.getKey() + " header, which the contract requires");
+                }
+                continue;
+            }
+            JsonNode constant = spec.path("schema").path("const");
+            if (!constant.isMissingNode() && !constant.asString().equals(value)) {
+                throw new AssertionError(where + ": " + header.getKey() + " is \"" + value + "\", the contract says \""
+                        + constant.asString() + "\"");
+            }
+        }
+
         String contentType = response.headers()
                 .firstValue("content-type")
                 .map(value -> value.replaceFirst(";.*", "").strip())
@@ -92,7 +110,9 @@ public final class ApiContract {
         if (ref == null) {
             throw new AssertionError(where + ": response schemas in the contract are $refs, so they can be checked");
         }
-        Object body = response.body();
+        Object body = response.body() instanceof byte[] bytes
+                ? new String(bytes, java.nio.charset.StandardCharsets.UTF_8)
+                : response.body();
         List<Error> errors =
                 schemas.getSchema(SchemaLocation.of(ID + ref)).validate(String.valueOf(body), InputFormat.JSON);
         if (!errors.isEmpty()) {
