@@ -1,0 +1,135 @@
+# Phase 8: an admin reviews what the agent couldn't decide
+
+Goal: **an admin decides every application the agent sent to a person.** Signed in to the admins
+realm, an admin sees the applications waiting, opens one to see why it is there and what the
+documents say, opens the files themselves, and approves or rejects it. The applicant sees the
+outcome and gets the same email as for the agent's decisions. Every time an admin sees someone's
+personal data, it is recorded.
+
+## Done when
+
+- The API's contract has the admin endpoints: the queue, one application's review, its files, and
+  the decision. Only admins-realm sessions reach them ([ADR 0008](../adr/0008-keycloak-two-realms.md)).
+- The queue lists the applications `with-admin`, oldest first. Admins can also open any other
+  application to look at it, but decide only those `with-admin`.
+- The review shows first why the application is with a person: each rule that sent it there, with
+  the values compared or the model's answer, its quoted evidence and page. Then every other
+  rule's result, the form, and each document's readings.
+- An admin opens each uploaded file through the API, which streams it from S3; the bucket is
+  never reachable from the browser.
+- Approving needs nothing more; rejecting needs a written reason. The first decision wins: a
+  second one gets a conflict, and nothing changes. The agent's decision stays as it was; the
+  admin's is its own insert-only row.
+- The applicant sees accepted, or not accepted with the admin's reason, and gets the email through
+  the outbox, as for the agent's decisions.
+- Every view by an admin (the review, each file) and every decision goes to an insert-only access
+  log: which admin, which application or document, when.
+- The synthetic cases the agent sent to a person are reviewed from the browser.
+- CI covers all of it, and the phase pull request is green.
+
+## Agreed for this phase
+
+| Topic       | Decision                                                                                                                                                                         |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Documents   | **Through the API.** The API streams each file to the signed-in admin and logs it, as uploads already go through the API ([ADR 0027](../adr/0027-uploads-through-the-api.md)).   |
+| Scope       | **Only `with-admin` is decided.** The agent's accepted and rejected stay final ([ADR 0041](../adr/0041-decisions-and-the-audit-log.md)); admins can still look at them.          |
+| Decision    | **A reason on reject, and the email.** Approve needs nothing; a reject's reason is shown to the applicant. The same two emails as the agent's, through the outbox.               |
+| Concurrency | **The first decision wins.** A second admin is told it was already decided. Sending an application back to the agent to be decided again waits for a later phase.                |
+| Review page | **Why it's here first.** The rules that sent it to a person, with values or answers and evidence; then the other rules, the form, the readings and the files.                    |
+| Access log  | **Every view.** Which admin opened which application or file, and when, plus each decision; insert-only, as the audit log is ([ADR 0012](../adr/0012-personal-data-posture.md)). |
+
+Already decided: two realms, admins with an authenticator app and no self-registration
+([ADR 0008](../adr/0008-keycloak-two-realms.md), [ADR 0020](../adr/0020-realm-policies.md)); the
+session-based login through the API ([ADR 0019](../adr/0019-backend-for-frontend-login.md));
+readings and audit values encrypted, opened only by the API
+([ADR 0038](../adr/0038-readings-encrypted-in-the-api.md),
+[ADR 0041](../adr/0041-decisions-and-the-audit-log.md)); emails through the outbox
+([ADR 0028](../adr/0028-outbox-for-messages-and-emails.md)).
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    A[Admin's browser] -->|"session, admins realm"| API[API: /admin/**]
+    API -->|"queue, review"| P[("Postgres: applications, decisions,<br/>audit log, readings")]
+    API -->|"file, streamed"| S3[("S3: documents")]
+    API -->|"every view, every decision"| L[("Postgres: access log")]
+    API -->|"approve / reject, once"| R[("Postgres: reviews")]
+    R --> O[("Outbox: email")]
+```
+
+NestJS terms: the `/admin/**` routes are a controller behind a guard that accepts only the admins
+realm's session. Streaming a file is like piping an S3 `GetObject` stream into `res` instead of
+handing out a signed URL. The access log is an interceptor-style write on every admin read,
+except it is written in code next to the read, so a view can't happen without its row.
+
+## Steps
+
+Each step ends with something you can run or see. We stop after each one.
+
+### 8.1 Decisions on record
+
+ADRs for **the admin's review**: what an admin can decide, a reason on reject, the first decision
+wins, the review as its own row and its email. Also **admins and personal data**: files streamed
+through the API, and every view in an insert-only access log.
+
+_You see:_ the ADRs and their index rows.
+
+### 8.2 The contract
+
+The admin endpoints in `contracts/api.openapi.yaml`: the queue, one application's review (why
+it's here, every rule's result with its evidence, the form, the readings, the files), a file,
+and the decision (approve, or reject with a reason; a conflict when already decided).
+
+_You see:_ the contract, linted, with examples.
+
+### 8.3 The queue and the review
+
+The API serves the queue and one application's review to admins only, decrypting what the review
+shows. Each review opened goes to the access log. A migration adds the access log and the reviews
+table, insert-only.
+
+_You see:_ an API test opening a review as an admin, and refused as an applicant.
+
+### 8.4 The files
+
+The API streams each uploaded file from S3 to an admin, with its type and name, and logs it.
+
+_You see:_ an API test opening a file as an admin, with its access-log row.
+
+### 8.5 The decision
+
+Approve or reject with a reason: the review row, the status moving from `with-admin` in the same
+transaction, the access-log row and the email in the outbox. The first decision wins; a second
+gets a conflict. The applicant's page shows an admin's reason when it rejects.
+
+_You see:_ API tests for both decisions, the conflict, and the email.
+
+### 8.6 The admin's pages
+
+In the web app: the queue, and the review page with the reasons first, every rule's result and
+evidence, the form, the readings, buttons to open each file, and approve or reject.
+
+_You see:_ the pages, with their tests.
+
+### 8.7 Everything together
+
+The synthetic cases the agent sent to a person, reviewed from the browser as an admin: one
+approved, one rejected with a reason. The applicant's page and inbox show each outcome.
+
+_You see:_ the review page on real flows, and the applicant's emails.
+
+### 8.8 Checks, CI and docs
+
+Every check, the README's status, the private notes, and the pull request.
+
+_You see:_ the pull request with CI green; then you merge.
+
+## Decided during this phase
+
+## To decide during this phase
+
+- **Sending back to the agent (from 7.5):** an admin asking for an application to be decided
+  again, after a model upgrade for example. Not in this phase; revisit with the evals (phase 11).
+- **What the admin's email says (8.5):** the same subjects as the agent's, or a line saying a
+  person decided it.
