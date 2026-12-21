@@ -46,7 +46,8 @@ one. Agreed checks:
   office.
 - **To an admin:** any check answers "unsure", or a field can't be read; the sale is more than 30
   days old (filing late is possible, with a fine); the certificate was issued more than 30 days
-  before the sale; the names match only with the words in another order.
+  before the sale; ~~the names match only with the words in another order~~ (names now match in
+  any order: [0042](0042-names-match-in-any-order.md)).
 
 Names are compared ignoring case, spacing and diacritics (`ȘTEFAN` is `Stefan`).
 

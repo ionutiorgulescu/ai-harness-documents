@@ -74,7 +74,7 @@ class FixedChecksTest {
         "Ștefan Popescu, STEFAN POPESCU, PASS, case and diacritics",
         "Ştefan Popescu, Ștefan Popescu, PASS, cedilla and comma below",
         "Ana-Maria  Ionescu, ana maria ionescu, PASS, hyphens and spacing",
-        "Popescu Ștefan, Ștefan Popescu, UNSURE, the same words in another order",
+        "Popescu Ștefan, Ștefan Popescu, PASS, the same words in another order (ADR 0042)",
         "Ștefan Popescu, Ștefan Ionescu, FAIL, a different word",
         "Ștefan Popescu, Ștefan, FAIL, a missing word",
         "' ', Ștefan, FAIL, a blank name",

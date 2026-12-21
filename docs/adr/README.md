@@ -47,3 +47,4 @@ New ADRs copy [`template.md`](template.md); superseded ADRs are kept and marked.
 | [0039](0039-the-agent-runs-rules-in-code.md)          | The agent runs a case type's rules in code, then decides as ADR 0033 says                 | Accepted |
 | [0040](0040-model-checks.md)                          | Model checks: one call per document answers its questions, each with evidence             | Accepted |
 | [0041](0041-decisions-and-the-audit-log.md)           | Each application is decided once; every step is in an insert-only audit log               | Accepted |
+| [0042](0042-names-match-in-any-order.md)              | A name matches with its words in any order                                                | Accepted |

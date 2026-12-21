@@ -217,6 +217,35 @@ outcome next to what its `values.json` expects.
 
 _You see:_ the ten cases and how many reached the outcome they should.
 
+**Done (2026-12-21).** `pnpm decisions:compare` finds each case's application by its files'
+SHA-256, so real applications are never matched. It lists the outcome next to the ones
+`values.json` expects, the rules that didn't pass by id, and the reasons, which are the case
+type's own words. The dev commands now share one helper for the local database.
+
+The ten cases were sent from the browser and decided by Ollama (qwen3.5:9b):
+
+- **Rejected, as expected:** price-differs, id-expired, local-debt and certificate-other-person,
+  each on its own rule.
+- **To an admin, as expected:** late-filing and old-certificate on their 30-day rules.
+- **Accepted, as expected:** no-diacritics.
+- **To an admin because the names' words were in another order:** good, names-reordered and
+  blurry-id. `good` was expected to be accepted.
+
+`good` showed the real problem. A Romanian ID card prints the surname first, so the model reads
+"IONESCU ANDREEA", while the contract has "Andreea Ionescu". `same-name` called that unsure, so an
+ordinary, correct application went to an admin. ADR 0042 now lets names match with their words
+in any order, and `names-reordered` expects acceptance. Applications already decided keep their
+decision, so good and names-reordered were sent again: both were accepted, and all ten cases
+reached an expected outcome. (`blurry-id` keeps its first decision, with a person, which its case
+allows.)
+
+The first send of `good` and `certificate-other-person` had their sale dates swapped when typed;
+both were rightly rejected on `same-date`, and both were sent again.
+
+Running it all together showed one fault from phase 5: SQS long polling waits up to 10 s, and the
+AWS client gave every call 10 s in all, so an empty poll sometimes timed out and was logged as an
+error. The receive call now has its own timeout, the wait plus 10 s.
+
 ### 7.8 Checks, CI and docs
 
 Every check, the README's status, the private notes, and the pull request.
@@ -229,11 +258,12 @@ _You see:_ the pull request with CI green; then you merge.
   application when it is sent (`applicant_email`), as the "received" email already reads it
   (ADR 0028). The worker has no session to read it from, the outbox row is removed with
   retention, and asking Keycloak would need a service account in the applicants realm.
+- **Names in another order (7.7):** they match (ADR 0042). A Romanian ID card prints the surname
+  first, so "unsure" sent ordinary applications to an admin. No fixed check is unsure for now; the
+  unsure result stays for model rules.
 
 ## To decide during this phase
 
 - **Re-deciding (7.5):** a case type's rules never change for an application, so a decision is
   final. Whether an admin can ask for a re-run (after a model upgrade, for example) waits for
   phase 8.
-- **Unsure from a fixed check (7.4):** `same-name` can be unsure (the same words in another
-  order). Whether other checks need that third answer comes up as each one is run on the cases.

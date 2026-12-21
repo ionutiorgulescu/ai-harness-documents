@@ -92,7 +92,10 @@ public class ReadingWorker {
         List<Message> messages = sqs.receiveMessage(request -> request.queueUrl(queueUrl())
                         .maxNumberOfMessages(settings.messagesAtOnce())
                         .waitTimeSeconds((int) settings.waitTime().toSeconds())
-                        .visibilityTimeout((int) settings.visibilityTimeout().toSeconds()))
+                        .visibilityTimeout((int) settings.visibilityTimeout().toSeconds())
+                        // A long poll waits up to waitTime: more than the client's 10 s for one call.
+                        .overrideConfiguration(
+                                call -> call.apiCallTimeout(settings.waitTime().plusSeconds(10))))
                 .messages();
         int finished = 0;
         for (Message message : messages) {

@@ -226,7 +226,7 @@ VARIANTS: dict[str, tuple[str, tuple[str, ...], Change]] = {
     "late-filing": ("The sale was more than 30 days ago.", ("admin",), _late_filing),
     "names-reordered": (
         "The contract writes the seller's surname first: the same words in another order.",
-        ("admin",),
+        ("accept",),
         _names_reordered,
     ),
     "no-diacritics": (

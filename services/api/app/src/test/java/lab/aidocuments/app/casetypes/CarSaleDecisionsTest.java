@@ -90,7 +90,7 @@ class CarSaleDecisionsTest {
                 }),
                 scenario(
                         "names-reordered",
-                        Outcome.WITH_ADMIN,
+                        Outcome.ACCEPTED,
                         v -> v.put("sale-contract.seller-name", text("IONESCU Andreea"))),
                 scenario("no-diacritics", Outcome.ACCEPTED, v -> {
                     v.put("id-card.full-name", text("Mădălina Țurcanu"));

@@ -171,17 +171,14 @@ class DeciderTest {
     }
 
     @Test
-    void names_in_another_order_are_unsure_and_go_to_an_admin() {
+    void names_in_another_order_are_the_same_name() {
         Map<String, Value> values = good();
         values.put("contract.seller-name", new Value.Text("Popescu Ana"));
 
         Decision decision = decide(values);
 
-        assertThat(decision.outcome()).isEqualTo(Outcome.WITH_ADMIN);
-        assertThat(results(decision)).containsEntry("seller-name", Result.UNSURE);
-        assertThat(decision.escalations()).containsExactly(Escalation.ANY_UNSURE);
-        // An unsure rule's reason is worded as a failure: it isn't shown as one.
-        assertThat(decision.reasons()).isEmpty();
+        assertThat(decision.outcome()).isEqualTo(Outcome.ACCEPTED);
+        assertThat(results(decision)).containsEntry("seller-name", Result.PASSED);
     }
 
     @Test
@@ -202,12 +199,11 @@ class DeciderTest {
     @Test
     void never_accepted_on_a_guess_even_without_escalations_listed() {
         CaseType lists_none = caseType(List.of());
-        Map<String, Value> unsure = good();
-        unsure.put("contract.seller-name", new Value.Text("Popescu Ana"));
+        Map<String, ModelAnswer> unsure = Map.of("signed-by-both", new ModelAnswer.Unsure("no signature", null));
         Map<String, Value> notRead = good();
         notRead.remove("contract.signed-on");
 
-        assertThat(decide(lists_none, unsure, SIGNED_YES).outcome()).isEqualTo(Outcome.WITH_ADMIN);
+        assertThat(decide(lists_none, good(), unsure).outcome()).isEqualTo(Outcome.WITH_ADMIN);
         assertThat(decide(lists_none, notRead, SIGNED_YES).outcome()).isEqualTo(Outcome.WITH_ADMIN);
         assertThat(decide(lists_none, good(), Map.of()).outcome()).isEqualTo(Outcome.WITH_ADMIN);
     }

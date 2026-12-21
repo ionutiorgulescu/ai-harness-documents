@@ -79,6 +79,16 @@ tasks.register<JavaExec>("compareReadings") {
         .forEach { name -> dotEnv(name)?.let { environment(name, it) } }
 }
 
+tasks.register<JavaExec>("compareDecisions") {
+    group = "documents"
+    description = "Lists each synthetic case's outcome next to the ones its values.json expects."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "lab.aidocuments.app.deciding.CompareDecisions"
+    workingDir = rootDir.resolve("../..").normalize() // paths are given from the repository root
+    listOf("POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "APP_DB_USER", "APP_DB_PASSWORD")
+        .forEach { name -> dotEnv(name)?.let { environment(name, it) } }
+}
+
 /** A value from the environment, or else from the repository's .env; null when neither has it. */
 fun dotEnv(name: String): String? =
     System.getenv(name)?.takeIf { it.isNotBlank() }

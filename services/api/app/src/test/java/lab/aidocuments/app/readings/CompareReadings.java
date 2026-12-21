@@ -1,28 +1,20 @@
 package lab.aidocuments.app.readings;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.PrintStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.text.Normalizer;
 import java.util.Arrays;
-import java.util.HexFormat;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import org.jspecify.annotations.Nullable;
+import lab.aidocuments.app.DevDatabase;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -37,7 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>Run with {@code pnpm readings:compare "<case folder> [application id]"}; without an id, the
  * newest application is compared. Settings come from the environment (the Gradle task passes .env)
- * or else the defaults in application.yaml, as the API itself does.
+ * or else the defaults in application.yaml (see {@link DevDatabase}).
  */
 public final class CompareReadings {
 
@@ -54,13 +46,9 @@ public final class CompareReadings {
         Path folder = Path.of(args[0]);
         JsonNode truth =
                 JSON.readTree(Files.readString(folder.resolve("values.json"))).path("documents");
-        String yaml = applicationYaml();
-        String url = "jdbc:postgresql://" + setting(yaml, "POSTGRES_HOST") + ":" + setting(yaml, "POSTGRES_PORT") + "/"
-                + setting(yaml, "POSTGRES_DB");
-        ReadingCodec codec = new ReadingCodec(setting(yaml, "READINGS_ENCRYPTION_KEY"));
+        ReadingCodec codec = new ReadingCodec(DevDatabase.setting("READINGS_ENCRYPTION_KEY"));
 
-        try (Connection db =
-                DriverManager.getConnection(url, setting(yaml, "APP_DB_USER"), setting(yaml, "APP_DB_PASSWORD"))) {
+        try (Connection db = DevDatabase.connect()) {
             UUID id = args.length == 2 ? UUID.fromString(args[1]) : newest(db);
             OUT.println("Application " + id + ", status " + status(db, id));
             boolean synthetic = synthetic(db, id, folder, truth);
@@ -182,7 +170,7 @@ public final class CompareReadings {
                     Path path = folder.resolve(file);
                     if (file.isEmpty()
                             || !Files.isRegularFile(path)
-                            || !sha256(path).equals(rows.getString("sha256"))) {
+                            || !DevDatabase.sha256(path).equals(rows.getString("sha256"))) {
                         return false;
                     }
                     any = true;
@@ -190,14 +178,6 @@ public final class CompareReadings {
             }
         }
         return any;
-    }
-
-    private static String sha256(Path file) throws IOException {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("Every Java has SHA-256", e);
-        }
     }
 
     private static UUID newest(Connection db) throws SQLException {
@@ -220,27 +200,6 @@ public final class CompareReadings {
                 }
                 return rows.getString("status");
             }
-        }
-    }
-
-    /** The environment's value, or else the default application.yaml gives: {@code ${NAME:default}}. */
-    private static String setting(String yaml, String name) {
-        @Nullable String value = System.getenv(name);
-        if (value != null && !value.isBlank()) {
-            return value;
-        }
-        Matcher found = Pattern.compile("\\$\\{" + name + ":([^}]*)}").matcher(yaml);
-        if (!found.find()) {
-            throw new IllegalStateException("application.yaml has no default for " + name);
-        }
-        return found.group(1);
-    }
-
-    private static String applicationYaml() throws IOException {
-        try (InputStream in = Objects.requireNonNull(
-                CompareReadings.class.getResourceAsStream("/application.yaml"),
-                "application.yaml not on the classpath")) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
 }
