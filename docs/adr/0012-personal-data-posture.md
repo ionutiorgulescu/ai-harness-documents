@@ -34,7 +34,8 @@ data out of logs, queue messages and emails.
 
 - No personal data in logs, queue messages, S3 object keys or email bodies beyond what is
   strictly needed; messages carry ids only.
-- Every read of an application by an admin is recorded in the audit log.
+- Every read of an application by an admin is recorded, in an access log
+  ([0044](0044-admins-and-personal-data.md)).
 - Retention and deletion, the legal basis, and agreements with Brevo and the model provider are
   phase 10.
 - Synthetic fixtures are generated, never copied from real documents. Generated CNPs are valid in

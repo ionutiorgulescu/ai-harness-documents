@@ -75,6 +75,15 @@ through the API, and every view in an insert-only access log.
 
 _You see:_ the ADRs and their index rows.
 
+**Done (2026-12-21).** [ADR 0043](../adr/0043-admins-decide-with-admin-applications.md): admins
+decide only applications `with-admin`, and can look at any. Approve needs nothing; reject needs a
+reason, shown to the applicant and emailed. The review is its own insert-only row, one per
+application, saved in one transaction with the status and the email; the first decision wins, a
+second gets a conflict. [ADR 0044](../adr/0044-admins-and-personal-data.md): files are streamed
+through the API, never cached; every admin view and decision goes to an access log of its own,
+ids only, written before the data is shown. ADR 0041's "the same log" and ADR 0012's "the audit
+log" now point to it.
+
 ### 8.2 The contract
 
 The admin endpoints in `contracts/api.openapi.yaml`: the queue, one application's review (why

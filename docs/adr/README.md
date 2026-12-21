@@ -48,3 +48,5 @@ New ADRs copy [`template.md`](template.md); superseded ADRs are kept and marked.
 | [0040](0040-model-checks.md)                          | Model checks: one call per document answers its questions, each with evidence             | Accepted |
 | [0041](0041-decisions-and-the-audit-log.md)           | Each application is decided once; every step is in an insert-only audit log               | Accepted |
 | [0042](0042-names-match-in-any-order.md)              | A name matches with its words in any order                                                | Accepted |
+| [0043](0043-admins-decide-with-admin-applications.md) | Admins decide the applications sent to a person; the first decision wins                  | Accepted |
+| [0044](0044-admins-and-personal-data.md)              | Admins open files through the API; every view is in an access log                         | Accepted |
