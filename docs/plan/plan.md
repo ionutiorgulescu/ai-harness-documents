@@ -11,7 +11,7 @@ documents and other rules can be added later without changing the code.
 Status: phases 1 (the walking skeleton), 2 (login), 3 (case types), 4 (submitting an
 application), 5 (rules for the car sale), 6 (reading the documents), 7 (the agent applies the
 rules) and 8 (an admin reviews) done and merged; phase 9 (the applicant follows their
-application) planned. Each phase is detailed and agreed before any code is written.
+application) done, in review. Each phase is detailed and agreed before any code is written.
 
 ## 1. Decisions so far
 
