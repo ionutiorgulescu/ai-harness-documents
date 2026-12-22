@@ -50,7 +50,7 @@ class SecurityConfig {
                         .authenticated()
                         .requestMatchers("/case-types", "/case-types/*")
                         .authenticated() // applicants pick one, admins review against it
-                        .requestMatchers("/applications", "/applications/*")
+                        .requestMatchers("/applications", "/applications/*", "/applications/*/documents/*")
                         .access(SessionRealm.required(Realm.APPLICANTS)) // an applicant's own (ADR 0027)
                         .requestMatchers("/applicant/**")
                         .access(SessionRealm.required(Realm.APPLICANTS))

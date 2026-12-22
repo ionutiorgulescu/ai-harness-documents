@@ -425,6 +425,60 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
 
+  /applications/{id}/documents/{documentId}:
+    get:
+      operationId: getApplicationDocument
+      tags: [applications]
+      summary: One of the applicant's own files
+      description: |
+        Applicants only. Their file as it was uploaded, streamed from S3 by the API, shown inline
+        and never cached (ADR 0046). Not written to the access log: it is their own. Someone else's
+        application, or a document it doesn't have, answers `404`, so ids can't be probed.
+      parameters:
+        - $ref: '#/components/parameters/ApplicationIdPath'
+        - name: documentId
+          in: path
+          required: true
+          description: The document's id in the case type.
+          schema:
+            $ref: '#/components/schemas/CaseTypeId'
+      responses:
+        '200':
+          description: The file.
+          headers:
+            Content-Disposition:
+              required: true
+              description: '`inline`, with a file name made of the document id, e.g. `id-card.jpg`.'
+              schema:
+                type: string
+            Cache-Control:
+              required: true
+              schema:
+                const: no-store
+          content:
+            application/pdf:
+              schema:
+                type: string
+                contentMediaType: application/pdf
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: image/jpeg
+            image/png:
+              schema:
+                type: string
+                contentMediaType: image/png
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No application of this applicant has that id, or it has no such document.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
   /admin/applications:
     get:
       operationId: adminListApplications
@@ -1012,7 +1066,7 @@ components:
 
     Application:
       type: object
-      required: [id, caseType, status, sentAt, values, documents]
+      required: [id, caseType, status, sentAt, values, documents, timeline]
       properties:
         id:
           $ref: '#/components/schemas/ApplicationId'
@@ -1029,6 +1083,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SentDocument'
+        timeline:
+          description: |
+            The steps it has reached, oldest first, each with when (ADR 0045). Built from what is
+            stored, so a step without a recorded time, such as reading starting, isn't in it.
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/TimelineStep'
         reasons:
           description: |
             Only when `rejected`: why. Rejected by the agent, one reason per failed rule, in the
@@ -1039,6 +1101,27 @@ components:
           items:
             type: string
       additionalProperties: false
+
+    TimelineStep:
+      description: |
+        A step an application has reached (ADR 0045): `sent`; `read` once every document is read;
+        then `accepted` or `rejected`, or `with-admin` and later `accepted` or `rejected`. It
+        never says who decided.
+      type: object
+      required: [step, at]
+      properties:
+        step:
+          type: string
+          enum: [sent, read, with-admin, accepted, rejected]
+        at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      examples:
+        - step: sent
+          at: '2026-12-21T10:24:00Z'
+        - step: with-admin
+          at: '2026-12-21T10:26:12Z'
 
     SentDocument:
       description: A document as stored. Its file's name isn't kept (ADR 0027).

@@ -194,3 +194,10 @@ export async function reviewApplication(id: string, request: ReviewRequest): Pro
   if (response.status === 409) return { kind: 'decided-already' };
   throw new Error(`POST /admin/applications/${id}/review answered ${response.status}`);
 }
+
+export type TimelineStep = components['schemas']['TimelineStep'];
+
+/** Where an applicant's own file opens: streamed by the API, never cached (ADR 0046). */
+export function ownDocumentUrl(applicationId: string, documentId: string): string {
+  return `/api/applications/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(documentId)}`;
+}

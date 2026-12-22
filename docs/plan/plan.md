@@ -9,8 +9,9 @@ contract, both PDFs. The app is not tied to it: every process is a **case type**
 documents and other rules can be added later without changing the code.
 
 Status: phases 1 (the walking skeleton), 2 (login), 3 (case types), 4 (submitting an
-application), 5 (rules for the car sale), 6 (reading the documents) and 7 (the agent applies the
-rules) done and merged; phase 8 (an admin reviews) done, in review. Each phase is detailed and agreed before any code is written.
+application), 5 (rules for the car sale), 6 (reading the documents), 7 (the agent applies the
+rules) and 8 (an admin reviews) done and merged; phase 9 (the applicant follows their
+application) done, in review. Each phase is detailed and agreed before any code is written.
 
 ## 1. Decisions so far
 
@@ -109,7 +110,9 @@ Decided:
 8. **Admin page:** applications waiting for review, the documents streamed through the API,
    approve or reject, an email to the applicant; every view of personal data logged. Detailed in
    [phase-8-admin-review.md](phase-8-admin-review.md).
-9. **Applicant page:** their applications and the status of each.
+9. **Applicant page:** their applications and the status of each, a timeline that updates
+   itself while an application is on its way, and their own files. Detailed in
+   [phase-9-applicant-page.md](phase-9-applicant-page.md).
 10. **Personal data and security:** encryption, how long data is kept, hiding CNPs in logs, a
     threat model.
 11. **Evals:** synthetic documents per case type to measure how often the agent is right.

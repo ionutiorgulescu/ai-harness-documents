@@ -29,6 +29,7 @@ final class ApplicationViews {
             Instant sentAt,
             Map<String, Object> values,
             List<SentDocument> documents,
+            List<Timelines.Step> timeline,
             // Only when rejected: the contract leaves it out otherwise.
             @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable List<String> reasons) {}
 
@@ -37,10 +38,15 @@ final class ApplicationViews {
     }
 
     /**
-     * Documents in the case type's order, each with its title from that version, and the reasons
-     * when it was rejected (empty otherwise).
+     * Documents in the case type's order, each with its title from that version, the timeline, and
+     * the reasons when it was rejected (empty otherwise).
      */
-    static Full full(ApplicationRow row, CaseType caseType, List<String> reasons, JsonMapper json) {
+    static Full full(
+            ApplicationRow row,
+            CaseType caseType,
+            List<Timelines.Step> timeline,
+            List<String> reasons,
+            JsonMapper json) {
         List<String> order = caseType.documents().stream().map(DocumentType::id).toList();
         List<SentDocument> documents = row.documents().stream()
                 .sorted(Comparator.comparingInt(document -> order.indexOf(document.documentId())))
@@ -57,6 +63,7 @@ final class ApplicationViews {
                 row.sentAt(),
                 FormValues.answer(json, row.formValues()),
                 documents,
+                List.copyOf(timeline),
                 reasons.isEmpty() ? null : List.copyOf(reasons));
     }
 

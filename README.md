@@ -52,26 +52,27 @@ Why each part is there, and what was traded off: [architecture decisions](docs/a
 
 ## Status
 
-**Phase 8 of 11, an admin reviews.** What the agent sends to a person, an admin decides:
+**Phase 9 of 11, the applicant follows their application.** An applicant sees it move, and can
+open what they sent:
 
-- The admin's page lists the applications waiting, oldest first, each with why it's there. Its
-  review page shows that first (each rule that sent it, with the values compared, or the model's
-  answer, evidence and page), then every document with what was read from it, the form, and every
-  rule's result ([0043](docs/adr/0043-admins-decide-with-admin-applications.md)).
-- Files open from the API, which streams them from S3, inline and never cached; the bucket is
-  never reachable from the browser.
-- Approve, or reject with a reason for the applicant. The status, the review, the access-log row
-  and the email are written in one transaction, and the first decision wins: a second is refused.
-  The applicant's page shows the admin's reason, and the email says a person checked it.
-- Every view of personal data and every decision is written to an insert-only access log before
-  anything is shown: the admin, what they did, the application and the document, by id only
-  ([0044](docs/adr/0044-admins-and-personal-data.md)).
-- From the browser, one synthetic case was approved and one rejected; both emails arrived.
+- Each application has a timeline of the steps it has reached, each with when: sent, documents
+  read, then accepted or not accepted, or passed to a person and later decided. It is built from
+  what is already stored, and never says whether the checks or a person decided
+  ([0045](docs/adr/0045-applicants-follow-their-application.md)).
+- While an application is on its way, its page and the list ask the API again every 3 seconds, so
+  the status moves by itself; they stop once it is decided or with a person, or 15 minutes after
+  sending, when it would be stuck.
+- The applicant opens each file they sent, streamed by the API from S3, inline and never cached.
+  Someone else's is "not found", and an applicant's view of their own data isn't in the access
+  log ([0046](docs/adr/0046-applicants-open-their-own-files.md)).
+- From the browser, a synthetic case went from Received to Accepted on the list without a reload,
+  and its identity card opened.
 
-Phase 7 decided each application from the case type's rules, in code and with a model; phase 6
-read the documents with a vision model; phase 5 wrote the car sale's rules; phase 4 let applicants
-send an application; phase 3 made each process a versioned file; phase 2 added login. Next, the
-applicant's page (phase 9). The full list is in the [plan](docs/plan/plan.md).
+Phase 8 let an admin decide what the agent sent to a person, with every view of personal data in an
+access log; phase 7 decided each application from the case type's rules, in code and with a model;
+phase 6 read the documents with a vision model; phase 5 wrote the car sale's rules; phase 4 let
+applicants send an application; phase 3 made each process a versioned file; phase 2 added login.
+Next, personal data and security (phase 10). The full list is in the [plan](docs/plan/plan.md).
 
 ## Reading documents and deciding
 

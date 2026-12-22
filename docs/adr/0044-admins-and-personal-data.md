@@ -67,6 +67,7 @@ session check as everything else.
 - [0041](0041-decisions-and-the-audit-log.md)'s "admins' reads and decisions go into the same log"
   is replaced by this access log.
 - How long the access log is kept, and showing it to a data subject, are phase 10's.
+- Applicants opening their own files aren't in it ([0046](0046-applicants-open-their-own-files.md)).
 
 ## Revisit when
 

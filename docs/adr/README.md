@@ -50,3 +50,5 @@ New ADRs copy [`template.md`](template.md); superseded ADRs are kept and marked.
 | [0042](0042-names-match-in-any-order.md)              | A name matches with its words in any order                                                | Accepted |
 | [0043](0043-admins-decide-with-admin-applications.md) | Admins decide the applications sent to a person; the first decision wins                  | Accepted |
 | [0044](0044-admins-and-personal-data.md)              | Admins open files through the API; every view is in an access log                         | Accepted |
+| [0045](0045-applicants-follow-their-application.md)   | Applicants follow their application: a timeline, updated by polling                       | Accepted |
+| [0046](0046-applicants-open-their-own-files.md)       | Applicants open their own files through the API, not logged                               | Accepted |
