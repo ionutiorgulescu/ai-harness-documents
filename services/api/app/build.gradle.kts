@@ -23,6 +23,13 @@ dependencies {
     implementation(libs.aws.sdk.s3) // documents in S3, SQS for the agent (ADR 0029)
     implementation(libs.aws.sdk.sqs)
     implementation(libs.postgresql) // the JDBC driver; its PGobject carries JSONB values
+    constraints {
+        // Tomcat above the version the Spring Boot BOM sets, for CVE-2026-118028 (see the catalog).
+        // All three modules, so they stay on one release.
+        implementation(libs.tomcat.embed.core)
+        implementation(libs.tomcat.embed.el)
+        implementation(libs.tomcat.embed.websocket)
+    }
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.boot.starter.security.test)
