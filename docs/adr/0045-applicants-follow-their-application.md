@@ -47,8 +47,10 @@ Polling, a timeline from stored rows, and the outcome without who decided it.
 - **The final step** says accepted or not accepted. "With a person for review" is shown as a step,
   as it is already a status applicants see, but not who decided after it.
 - **The page and the list poll** every few seconds while an application is received, reading, read
-  or checking. They stop once it is decided or with a person: a person can take days, and the email
-  says when it is decided.
+  or checking, and was sent less than 15 minutes ago. They stop once it is decided or with a person:
+  a person can take days, and the email says when it is decided. One still on its way after 15
+  minutes is stuck (a worker failed, or it was sent before a step existed); its status shows on the
+  next visit instead.
 
 ## Why
 
@@ -61,6 +63,7 @@ the outcome; the email already says when a person checked it.
 
 - Each open page sends a request every few seconds while its application is on its way.
 - A change while the application is with a person shows on the next visit, not live.
+- So does one that took longer than 15 minutes to read and check.
 - The applicant doesn't see when reading started, only when it ended.
 
 ## Consequences

@@ -110,6 +110,15 @@ A synthetic case sent from the browser, followed live to its outcome; its files 
 
 _You see:_ the page moving on its own, and a file open.
 
+**Done (2026-12-22).** With the API restarted on the new code and an applicant signed in, the
+synthetic `good` case was sent from the form. Without a reload, its badge on the list went from
+Received to Reading your documents, Checking your application, then Accepted, about two minutes
+later. Its page listed Sent, Documents read and Accepted with their times, and the identity card
+opened from the API (`image/jpeg`, inline, `no-store`). One flaw found and fixed: five applications
+sent before the agent existed are stuck at "read", which kept the list polling for as long as it
+was open. Pages now poll only for applications sent in the last 15 minutes (`POLL_FOR_MS`), and
+ADR 0045 says so; afterwards the list asked once and went quiet.
+
 ### 9.6 Checks, CI and docs
 
 Every check, the README's status, the private notes, and the pull request.
@@ -120,6 +129,8 @@ _You see:_ the pull request with CI green; then you merge.
 
 - **How often to poll (9.4):** every 3 seconds; reading and checking take a minute or two, so that
   is 20 to 40 small requests per application while it moves.
+- **Applications stuck on their way (9.5):** polling stops 15 minutes after sending; the status
+  shows on the next visit.
 
 ## To decide during this phase
 

@@ -206,6 +206,9 @@ const SENT_ACCEPTED: Application = {
   ],
 };
 
+/** SENT as if sent a moment ago, so the pages still ask about it. */
+const justSent = (): Application => ({ ...SENT, sentAt: new Date().toISOString() });
+
 /** Long enough for one poll (3 seconds) to happen. */
 const AFTER_A_POLL = { timeout: 4500 };
 
@@ -340,7 +343,7 @@ describe('the applicant area', () => {
   });
 
   it('updates a status by itself while an application is on its way', async () => {
-    saved = [SENT];
+    saved = [justSent()];
     open('/applications', APPLICANT);
     expect(await screen.findByText('Received')).toBeInTheDocument();
 
@@ -542,6 +545,7 @@ describe('an application', () => {
   });
 
   it('moves by itself while on its way, then stops asking', async () => {
+    sentNow = justSent();
     const { fetch } = open(`/applications/${SENT.id}`, APPLICANT);
     expect(await screen.findByText('This page updates itself', { exact: false })).toBeVisible();
     expect(within(screen.getByRole('status')).getByText('Received')).toBeInTheDocument();
@@ -558,6 +562,16 @@ describe('an application', () => {
     const askedOnceDecided = asked();
     await new Promise((resolve) => setTimeout(resolve, 3500));
     expect(asked()).toBe(askedOnceDecided);
+  }, 15_000);
+
+  it('stops asking about one still on its way 15 minutes after sending', async () => {
+    const { fetch } = open(`/applications/${SENT.id}`, APPLICANT); // sent days ago
+    expect(await screen.findByText('Received')).toBeInTheDocument();
+    expect(screen.queryByText('This page updates itself', { exact: false })).toBeNull();
+
+    await new Promise((resolve) => setTimeout(resolve, 3500));
+
+    expect(fetch.mock.calls.filter(([request]) => request.url.endsWith(SENT.id))).toHaveLength(1);
   }, 15_000);
 
   it('says why when it wasn’t accepted', async () => {

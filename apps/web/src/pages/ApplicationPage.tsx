@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useLoaderData } from 'react-router';
 import { ownDocumentUrl, type Application, type CaseType, type TimelineStep } from '../api/client';
 import { usePageTitle } from '../app/usePageTitle';
-import { moving } from '../applications/polling';
+import { worthPolling } from '../applications/polling';
 import { applicationQuery } from '../applications/queries';
 import { sentAt, STATUS, STATUS_COLOR } from '../applications/status';
 
@@ -78,7 +78,7 @@ export function ApplicationPage() {
             </List.Item>
           ))}
         </List>
-        {moving(application.status) && (
+        {worthPolling(application) && (
           <Text size="sm" c="dimmed">
             This page updates itself while your application is on its way.
           </Text>
